@@ -2,7 +2,7 @@
 
 Índice do diário de bordo. Cada fase tem seu próprio arquivo com o que foi feito, as decisões e as pendências; este arquivo guarda só o que vale para o projeto todo.
 
-**Última atualização:** 2026-11-28 · **Fase atual:** Fase 6 — Governança e LGPD (etapas 6.1 a 6.4 executadas; 6.4 aguarda commit e PR; próxima: 6.5, auditoria e encerramento)
+**Última atualização:** 2026-11-28 · **Fase atual:** Fase 7 — Testes, CI/CD e orquestração (Fase 6 concluída; o PR da etapa 6.5 aguarda merge)
 
 ## Fases
 
@@ -14,8 +14,8 @@
 | 3 — CDC e SCD2 | ✅ concluída em 2026-11-13 | [fase-3-cdc-scd2.md](fase-3-cdc-scd2.md) |
 | 4 — Gold e Métricas | ✅ concluída em 2026-11-16 | [fase-4-gold-metricas.md](fase-4-gold-metricas.md) |
 | 5 — Streaming | ✅ concluída em 2026-11-18 | [fase-5-streaming.md](fase-5-streaming.md) |
-| 6 — Governança e LGPD | 🟡 em andamento | [fase-6-governanca-lgpd.md](fase-6-governanca-lgpd.md) |
-| 7 — Testes, CI/CD e orquestração | — | |
+| 6 — Governança e LGPD | ✅ concluída em 2026-11-28 | [fase-6-governanca-lgpd.md](fase-6-governanca-lgpd.md) |
+| 7 — Testes, CI/CD e orquestração | 🟡 a iniciar | [fase-7-testes-cicd-orquestracao.md](fase-7-testes-cicd-orquestracao.md) |
 | 8 — Performance e revisão final | — | |
 | 9 — ML (opcional) | — | |
 
