@@ -1,7 +1,7 @@
 # Fase 7 — Testes, CI/CD e orquestração
 
-- **Período:** a iniciar
-- **Status:** 🟡 a iniciar (desenho e etapas ainda não definidos)
+- **Período:** iniciada em 2026-11-28
+- **Status:** 🟡 em andamento — 7.1 (desenho) aprovada em 2026-11-28; próxima: 7.2 (qualidade local)
 
 ## Objetivo
 
@@ -17,8 +17,29 @@ Transformar o que foi feito pela interface em um projeto reproduzível: testes n
 
 ## Etapas
 
-A definir na abertura da fase.
+Desenho completo em [docs/design/fase-7-testes-cicd-orquestracao.md](../design/fase-7-testes-cicd-orquestracao.md).
+
+| Etapa | Entrega | Branch | Status |
+|---|---|---|---|
+| 7.1 | Desenho técnico e decisões T1 a T8 | `fase-7.1/desenho-engenharia` | ✅ aprovada (ADRs 0022 a 0025; aguarda commit e PR) |
+| 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout` | `fase-7.2/qualidade-local` | a iniciar |
+| 7.3 | Pacote `olist_lakehouse` com as funções puras e testes `pytest` + `chispa` | `fase-7.3/pacote-e-testes` | a iniciar |
+| 7.4 | `databricks.yml`, targets `dev` e `prod`, parametrização e `bind` dos pipelines | `fase-7.4/asset-bundle` | a iniciar |
+| 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, alertas e `ops.run_log` | `fase-7.5/jobs` | a iniciar |
+| 7.6 | GitHub Actions, README de reprodução e encerramento | `fase-7.6/ci-e-encerramento` | a iniciar |
 
 ## O que foi feito
 
-A preencher.
+### 7.1 — Desenho (2026-11-28)
+
+Levantamento somente de leitura do ambiente:
+
+- O repositório tem 22 notebooks e nenhum `pyproject.toml`, `databricks.yml`, teste, lint ou CI.
+- As funções puras já existem, dentro de notebooks: na silver (`tipar`, `corrigir_formato`, `montar_regras`, `condicao_valida`, `motivos_reprovacao`, `isolar_reprovados`) e no streaming (`clean_events`, `reduce_batch`, `risk_sql`, `with_risk`). A gold lê `spark.table` e é mais difícil de isolar.
+- O catálogo `olist` e os schemas estão fixos no código (dezenas de ocorrências por notebook): parametrizar é a maior parte do trabalho.
+- Os pipelines `olist.silver` e `olist.gold` são serverless e foram criados pela interface, apontando para notebooks do Git folder.
+- Não há jobs do projeto: o ciclo do stream foi uma execução única.
+- `databricks bundle validate` funcionou num bundle de teste contra o workspace; o workspace aceita token pessoal e tem principais de serviço.
+- Sem Java local e com Python 3.14: o PySpark não roda local; os testes rodam no GitHub Actions e, local, por Docker.
+
+Resultado: documento de desenho com 8 decisões. Todas as decisões (T1 a T8) aprovadas pelo João na opção recomendada em 2026-11-28. Registro nos ADRs 0022 a 0025.

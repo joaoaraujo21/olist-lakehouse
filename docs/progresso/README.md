@@ -15,7 +15,7 @@
 | 4 — Gold e Métricas | ✅ concluída em 2026-11-16 | [fase-4-gold-metricas.md](fase-4-gold-metricas.md) |
 | 5 — Streaming | ✅ concluída em 2026-11-18 | [fase-5-streaming.md](fase-5-streaming.md) |
 | 6 — Governança e LGPD | ✅ concluída em 2026-11-28 | [fase-6-governanca-lgpd.md](fase-6-governanca-lgpd.md) |
-| 7 — Testes, CI/CD e orquestração | 🟡 a iniciar | [fase-7-testes-cicd-orquestracao.md](fase-7-testes-cicd-orquestracao.md) |
+| 7 — Testes, CI/CD e orquestração | 🟡 em andamento | [fase-7-testes-cicd-orquestracao.md](fase-7-testes-cicd-orquestracao.md) |
 | 8 — Performance e revisão final | — | |
 | 9 — ML (opcional) | — | |
 
