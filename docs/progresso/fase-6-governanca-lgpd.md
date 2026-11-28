@@ -1,7 +1,7 @@
 # Fase 6 — Governança e LGPD
 
 - **Período:** iniciada em 2026-11-18
-- **Status:** 🟡 em andamento — 6.1 a 6.4 executadas (grupos, grants, máscaras, filtros de linha e exclusão de cliente); falta a 6.5
+- **Status:** ✅ concluída em 2026-11-28 — 6.1 a 6.5 executadas (grupos, grants, máscaras, filtros de linha, exclusão de cliente, auditoria e validação consolidada); a 6.5 aguarda commit e PR
 - **Branch/PRs:** uma branch e um PR por etapa; 6.1 em `fase-6.1/desenho-governanca`
 
 ## Objetivo
@@ -32,8 +32,8 @@ Desenho completo em [docs/design/fase-6-governanca-lgpd.md](../design/fase-6-gov
 | 6.1 | Desenho técnico e decisões G1 a G8 (perfis, máscaras, filtro de linha, exclusão, evidência) | `fase-6.1/desenho-governanca` | ✅ aprovada (ADRs 0016 a 0019) |
 | 6.2 | Grupos, `GRANT` por camada, classificação das lacunas e máscaras de coluna | `fase-6.2/perfis-e-mascaras` | ✅ concluída e mergeada |
 | 6.3 | Filtro de linha regional | `fase-6.3/filtros-de-linha` | ✅ concluída (commit feito; PR) |
-| 6.4 | Exclusão de cliente ponta a ponta com evidência | `fase-6.4/exclusao-de-cliente` | ✅ concluída (aguarda commit e PR) |
-| 6.5 | Auditoria e lineage, validação, documentação e encerramento | `fase-6.5/auditoria-e-encerramento` | a iniciar |
+| 6.4 | Exclusão de cliente ponta a ponta com evidência | `fase-6.4/exclusao-de-cliente` | ✅ concluída (mergeada junto com a 6.3, PR #18) |
+| 6.5 | Auditoria e lineage, validação, documentação e encerramento | `fase-6.5/auditoria-e-encerramento` | ✅ concluída (aguarda commit e PR) |
 
 ## O que foi feito
 
@@ -114,9 +114,27 @@ Resultado da exclusão do titular de teste (2 `customer_id`, 2 pedidos entregues
 - Gravar um texto com quebra de linha dentro de um literal SQL corrompia o JSON da solicitação; passou a limpar as mensagens.
 - O teste de ponta a ponta de uma exclusão que passa de primeira (sem retomada) não foi repetido com outro titular.
 
+### 6.5 — Auditoria, lineage e validação consolidada (2026-11-28)
+
+Achado ao preparar a etapa: `olist_analista` e `olist_gestor` **não tinham `SELECT` em nenhum objeto da gold** (só em `quality.validacao_*`). A verificação `6.2-grants` estava `OK` porque comparava o catálogo com uma lista esperada que, naquela execução, saiu sem os objetos da gold. Os `GRANT` funcionam (testado em dois objetos e desfeito). Consequência: os testes de perfil das etapas 6.2 e 6.3 tinham sido feitos só pela lógica das funções.
+
+Entregas: notebook `05_auditoria_e_validacao_consolidada`, proteção no `01_perfis_e_grants` (para com erro se a lista da gold vier vazia), [ADR 0021](../adr/0021-trilha-de-auditoria-e-validacao-consolidada.md) e dicionário v1.3.
+
+Resultado:
+
+- `01_perfis_e_grants` em `executar`: `SELECT` nos 17 objetos da gold para analista e gestor; `6.2-grants` com 9 verificações OK.
+- `05_auditoria_e_validacao_consolidada` em `executar`: etapa `6.5-consolidada` com **17 verificações OK, 0 reprovadas e 1 de registro** (recompra: 94.869 pessoas com pedido válido e 2.881 com 2 ou mais).
+  - Acesso: analista e gestor leem os 17 objetos da gold e nada de landing, bronze, silver, ops ou de `quality` fora de `validacao_*`.
+  - Dado pessoal: 0 colunas com tag legíveis pelos consumidores sem máscara (fora as exceções dos ADRs: UF em claro e vendedor sem máscara); 0 colunas com nome de dado pessoal sem tag; 4 máscaras e 2 filtros exatamente os previstos.
+  - Números oficiais iguais aos da 6.4 e `validacao_gold` com 102 OK.
+  - Exclusão: 1 concluída, 0 pendentes, tabela de alvos vazia, `ops.exclusoes_lgpd` sem identificador em claro.
+  - Lineage: 53 fluxos ligados a dado pessoal (bronze → silver → gold); toda tabela de PII da gold chega à bronze.
+  - Trilha: 548 eventos de governança (51 de permissão, 17 de função, 480 de tag) e 69 linhas de consultas a tabelas com dado pessoal, sem e-mail (só hash com salt).
+- View `ops.vw_relatorio_dpo` (resumo para o DPO, sem dado pessoal em claro); tags de tabela e de coluna nas tabelas novas; `principal_hash` e `titular_hash` com `pii_categoria = identificador_pseudonimizado`.
+
 ## Decisões
 
-G1 a G8 aprovadas e registradas nos ADRs 0016 a 0019.
+G1 a G8 aprovadas e registradas nos ADRs 0016 a 0019; ADR 0020 (exclusão por reconstrução e purga física) e ADR 0021 (trilha de auditoria e validação consolidada).
 
 ## Problemas encontrados
 
@@ -124,14 +142,29 @@ Ver correções na seção 6.2.
 
 ## Pendências
 
-- Teste real dos perfis gestor e analista, removendo o usuário de `olist_engenharia` e reiniciando a sessão (opcional).
-- Commit e PR da 6.4 (e conferir o merge da 6.3).
-- Cobertura do dicionário v1.3: nota da recompra após exclusão e do recorte regional do gestor (etapa 6.5).
+- **Teste real dos perfis gestor e analista** com usuário em `olist_gestor`/`olist_analista` (só pelo console da conta); confirmaria também se o gestor lê `silver.customers` pela função do filtro de `fact_orders` (plano B: `fonte_uf = copia_ops`). Agora é possível, porque o `SELECT` na gold foi concedido.
+- **Grants da gold por objeto:** objeto novo na gold exige rodar o `01_perfis_e_grants` de novo; na Fase 7, tarefa do job depois do pipeline gold.
+- **Exclusão sem retomada:** uma exclusão de outro titular que passe de primeira, sem retomada, não foi repetida.
+- **Arquivos brutos:** `landing/raw_data` e `olist_source` ainda contêm a pessoa excluída (risco aceito, ADR 0020).
+
 
 ## Aprendizados
 
-A preencher ao longo da fase.
+- **Uma verificação que gera a própria expectativa pode passar vazia.** A `6.2-grants` comparava o catálogo com uma lista tirada do mesmo catálogo; sem objetos na gold, a lista veio vazia e deu `OK`. A validação consolidada usa expectativas escritas a partir dos ADRs e exige que cada consumidor leia todos os objetos.
+- **Apagar de verdade é mais que `DELETE`.** Deletion vectors, histórico do Delta, Change Data Feed, cópias físicas das materialized views e o predicado gravado em `DESCRIBE HISTORY` mantêm o dado vivo; foi preciso purga (`REORG`, `VACUUM` com retenção zero) e tabela de alvos.
+- **Máscara e filtro em materialized view funcionam** se o dono do pipeline estiver num grupo isento; o dado gravado fica em claro e a máscara age na leitura.
+- **Grupos de conta, não do workspace:** `GRANT` só vale para grupos criados na conta; a participação só muda no console da conta.
+- **Hash é dado pseudonimizado:** `titular_hash` e `principal_hash` ficam em `ops` e têm tag própria.
+- **Auditoria tem limites:** o log registra permissão, função e tag; máscara e filtro aparecem só como `updateTables`. O estado vigente se prova pelo `information_schema`.
 
 ## Encerramento
 
-A preencher.
+A fase entregou os critérios do épico E6 (dois perfis veem dados diferentes e há evidência de exclusão):
+
+- **Perfis e acesso:** 4 grupos de conta (`olist_engenharia`, `olist_dpo`, `olist_gestor`, `olist_analista`) e `SELECT` mínimo por camada; analista e gestor leem só a gold e as validações.
+- **Dado pessoal:** 57 colunas com tag de PII em 15 tabelas; 4 máscaras (id, cidade e CEP em `dim_customer`, id em `fact_orders`) e 2 filtros de linha (gestor vê ES, MG, RJ e SP); a gold manteve 99.291 pedidos e `validacao_gold` 102 OK depois de ligar tudo.
+- **Exclusão de cliente:** procedimento ponta a ponta com evidência (`ops.exclusoes_lgpd`), purga física e KPIs oficiais inalterados; só a recompra varia (94.870 → 94.869 e 2.882 → 2.881 no titular de teste).
+- **Auditoria:** lineage, trilha de governança e consultas a dado pessoal em `ops.auditoria_*`, resumo em `ops.vw_relatorio_dpo`, e validação consolidada (`6.5-consolidada`, 17 OK, 0 reprovadas).
+- **Registro:** ADRs 0016 a 0021, dicionário v1.3, `quality.validacao_governanca` (62 linhas nas etapas 6.2 a 6.5).
+
+Pendências e limites seguem na seção "Pendências". A Fase 7 (testes, CI/CD e orquestração) herda a tarefa de reaplicar os grants depois do pipeline gold.

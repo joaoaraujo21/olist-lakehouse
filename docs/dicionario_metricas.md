@@ -1,6 +1,7 @@
-# Dicionário de métricas oficiais — v1.2
+# Dicionário de métricas oficiais — v1.3
 
-- **Versão:** 1.2 (2026-11-18). A v1.2 só **acrescenta** a seção "Visão ao vivo" (monitor de pedidos em risco, Fase 5) e atualiza o período dos dados; as definições dos 8 KPIs, do scorecard, do SLA e de atraso × review são as da v1.1.
+- **Versão:** 1.3 (2026-11-28). A v1.3 só **acrescenta** a seção "Governança e exclusão de cliente" (Fase 6): como a exclusão afeta a taxa de recompra e o que cada perfil enxerga; as definições dos KPIs, do scorecard, do SLA e da visão ao vivo são as da v1.2.
+- **Versão anterior:** 1.2 (2026-11-18). A v1.2 só **acrescenta** a seção "Visão ao vivo" (monitor de pedidos em risco, Fase 5) e atualiza o período dos dados; as definições dos 8 KPIs, do scorecard, do SLA e de atraso × review são as da v1.1.
 - **Versão anterior:** 1.1 (2026-11-15). A v1.1 só **acrescenta** as definições do scorecard, do SLA e de atraso × review (seção final); as definições dos 8 KPIs são as da v1.
 - **Conceitos base:** ver [ADR 0002](adr/0002-pedido-valido-e-entrega-no-prazo.md), [ADR 0007](adr/0007-derivacao-de-status-e-definicoes-de-borda-da-gold.md) e, para o scorecard, [ADR 0008](adr/0008-scorecard-de-vendedores-pedidos-compartilhados-e-cadastro-na-compra.md)
 - **Onde cada métrica é calculada:** Metric Views `olist.gold.mv_pedidos`, `olist.gold.mv_itens` e `olist.gold.mv_concentracao`, sobre as tabelas da camada gold. Dashboard, Genie e consultas SQL usam essas definições, e a validação (`quality.validacao_gold`) recalcula os números por outro caminho.
@@ -122,3 +123,34 @@ Objetos da camada gold e do `ops` que sustentam o monitor de pedidos em risco (F
 | "Hoje" | nenhuma métrica depende de "hoje" | só a visão ao vivo depende, e é a **data simulada**, não `current_date()` |
 | Período dos dados | 2026-09-06 a 2028-08-21 | 2026-09-06 a 2028-08-27, depois de emitir o stream (22 a 27/08) e atualizar a silver e a gold |
 | KPIs oficiais, com os novos dias | pedidos criados 98.476; válidos 97.265; GMV R$ 15.614.632,11; entregues 93.247; no prazo 93,27% | pedidos criados 99.291; válidos 98.079; GMV R$ 15.723.094,10; entregues 94.804; no prazo 93,27% |
+
+## Governança e exclusão de cliente (v1.3)
+
+Decisões nos ADRs [0016](adr/0016-perfis-grupos-e-grants-por-camada.md) a [0021](adr/0021-trilha-de-auditoria-e-validacao-consolidada.md).
+
+**Exclusão de cliente e a taxa de recompra**
+- Quando uma pessoa pede a exclusão (LGPD), o cadastro dela é apagado de todas as camadas, mas **os pedidos permanecem**, sem o `customer_unique_id`. Pedidos criados, GMV, ticket, cancelamento, entrega no prazo, lead time e review **não mudam**.
+- A pessoa **sai do cálculo de recompra**: ela deixa de contar entre os clientes com pedido válido e, se tinha 2 ou mais, entre os que compraram de novo. Isso **substitui** a linha "o cliente excluído continua contando no passado" da v1.
+- Pedido anônimo (sem `customer_unique_id`) conta como um cliente à parte (a janela usa `coalesce(customer_unique_id, customer_id)`); não forma um grupo único.
+- Efeito medido na exclusão do titular de teste (2 pedidos válidos): clientes com pedido válido de 94.870 para 94.869 e clientes com 2 ou mais pedidos de 2.882 para 2.881. Em produção, exclusões acumuladas reduzem a recompra de forma mínima (uma pessoa em cerca de 96 mil).
+
+**O que cada perfil enxerga na gold**
+
+| Perfil | Identificador do cliente | Cidade | CEP | Linhas |
+|---|---|---|---|---|
+| Engenharia e DPO | em claro | em claro | em claro | todas |
+| Analista | hash estável | oculta (`NULL`) | oculto (`NULL`) | todas |
+| Gestor | hash estável | em claro | só os 3 primeiros dígitos | só clientes das UFs ES, MG, RJ e SP |
+
+- A UF fica em claro para todos. O hash é estável: contar clientes distintos e medir recompra continuam possíveis para o analista e o gestor.
+- **Os números do gestor são de um recorte regional.** Para o gestor, `dim_customer` e `fact_orders` trazem apenas os pedidos de clientes das 4 UFs (nos dados atuais, 67.635 de 99.291 pedidos). Dashboards, Metric Views e Genie consultados por um gestor mostram esse recorte; os **números oficiais** (todo o período e todas as UFs) são os de quem vê todas as linhas.
+- O cadastro do vendedor (cidade, UF e CEP) não é mascarado: é endereço comercial (ADR 0017).
+
+## O que mudou da v1.2 para a v1.3
+
+| Tema | v1.2 | v1.3 |
+|---|---|---|
+| Exclusão de cliente | não tratada | cadastro apagado, pedido mantido sem identificador (ADR 0019 e 0020) |
+| Recompra e cliente excluído | (v1) o cliente excluído continua contando | a pessoa sai do cálculo; pedido anônimo conta à parte |
+| Visão por perfil | todos veem tudo | máscaras por perfil e recorte regional do gestor |
+| KPIs oficiais | pedidos criados 99.291; válidos 98.079; GMV R$ 15.723.094,10; entregues 94.804; no prazo 93,27% | iguais; só a recompra varia (94.869 clientes com pedido válido e 2.881 com 2 ou mais, depois da exclusão de teste) |
