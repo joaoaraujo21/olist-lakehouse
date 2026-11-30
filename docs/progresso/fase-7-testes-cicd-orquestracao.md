@@ -22,7 +22,7 @@ Desenho completo em [docs/design/fase-7-testes-cicd-orquestracao.md](../design/f
 | Etapa | Entrega | Branch | Status |
 |---|---|---|---|
 | 7.1 | Desenho técnico e decisões T1 a T8 | `fase-7.1/desenho-engenharia` | ✅ aprovada (ADRs 0022 a 0025; aguarda commit e PR) |
-| 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout` | `fase-7.2/qualidade-local` | a iniciar |
+| 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout` | `fase-7.2/qualidade-local` | 🟡 pronta, aguardando commit e PR |
 | 7.3 | Pacote `olist_lakehouse` com as funções puras e testes `pytest` + `chispa` | `fase-7.3/pacote-e-testes` | a iniciar |
 | 7.4 | `databricks.yml`, targets `dev` e `prod`, parametrização e `bind` dos pipelines | `fase-7.4/asset-bundle` | a iniciar |
 | 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, alertas e `ops.run_log` | `fase-7.5/jobs` | a iniciar |
@@ -43,3 +43,16 @@ Levantamento somente de leitura do ambiente:
 - Sem Java local e com Python 3.14: o PySpark não roda local; os testes rodam no GitHub Actions e, local, por Docker.
 
 Resultado: documento de desenho com 8 decisões. Todas as decisões (T1 a T8) aprovadas pelo João na opção recomendada em 2026-11-28. Registro nos ADRs 0022 a 0025.
+
+### 7.2 — Qualidade local (2026-11-28)
+
+Medido antes de configurar, rodando o `ruff` nos 22 notebooks da `main`:
+
+- Sem configuração, 1.056 avisos: 406 de linha longa, 367 de nome indefinido (`spark`, `dbutils`, `display`), 235 de sintaxe inválida (as células `%sql` de `setup/00_setup_olist`) e cerca de 48 reais.
+- Com a configuração do projeto (variáveis do Databricks conhecidas, linha longa ignorada, `setup/00_setup_olist` fora do lint, `E741` ignorada em `src/governanca`) sobraram **10 avisos reais em 7 notebooks**, todos corrigidos com edição mínima do texto (imports fora de ordem, um import não usado, um f-string sem variável, um `.format` com argumento sobrando, um `import` no meio da célula e um nome de variável de exceção confuso). Nenhuma lógica mudou.
+- Os notebooks da `main` já estão sem *outputs*. 12 deles têm `execution_count` 0 (gravado pelo Databricks): o `nbstripout` sem opção reescreveria os 12; com `--keep-count` nada muda.
+- `pre-commit run --all-files` testado num clone de teste: `ruff`, `nbstripout`, fim de linha, arquivos grandes e chave privada passam sem alterar nenhum notebook.
+
+Arquivos novos na raiz: `pyproject.toml` (projeto `olist-lakehouse`, grupo `dev` com `ruff`, `pre-commit` e `nbstripout`, e a configuração do `ruff`), `uv.lock`, `.pre-commit-config.yaml`, `.gitignore` e `.gitattributes`. O README ganhou a seção "Desenvolvimento local", a linha de `src/governanca/` e o dicionário v1.3.
+
+Limite: o `pre-commit` só atua em clone local; commits pela interface do Databricks não passam por ele. A 7.6 acrescenta a verificação no CI (ADR 0025).

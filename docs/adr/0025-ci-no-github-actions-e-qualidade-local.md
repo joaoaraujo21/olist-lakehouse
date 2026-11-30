@@ -16,6 +16,7 @@ Não há lint, testes nem CI. O repositório é **público**: o endereço do wor
 3. PR vindo de fork não recebe *secrets*; o `validate` só roda em PR do próprio repositório.
 4. Localmente: `pyproject.toml` com `uv`; `ruff` com poucas regras (erros, imports, variáveis não usadas); `pre-commit` com `ruff`, **`nbstripout`** (força a regra de notebooks sem *outputs*) e verificação de fim de linha e de chave privada.
 5. `ruff check` vale para tudo, inclusive notebooks; **`ruff format` só para o pacote e os testes**, para não gerar um diff enorme nos notebooks existentes.
+6. **Ajustes da 7.2, medidos nos notebooks existentes:** o `ruff` conhece `spark`, `dbutils` e `display` (variáveis do Databricks); `setup/00_setup_olist` fica fora do lint porque as células `%sql` não são Python; `E741` (variável `l`) é ignorada só em `src/governanca`; o `nbstripout` roda com `--keep-count`, porque o Databricks grava `execution_count` 0 e o hook sem essa opção reescreveria 12 notebooks.
 
 ## Alternativas consideradas
 
@@ -27,3 +28,4 @@ Não há lint, testes nem CI. O repositório é **público**: o endereço do wor
 
 - (+) Todo PR é verificado antes do merge; os notebooks passam a sair sem *outputs* por construção.
 - (−) O token de CI é uma credencial real: dedicado, com prazo, revogado se não for mais usado.
+- (−) O `pre-commit` só atua em commits feitos num clone local. Os commits pela interface do Databricks não passam por ele; quem cobre isso é a integração contínua (7.6), com uma verificação de que nenhum notebook tem *outputs*.

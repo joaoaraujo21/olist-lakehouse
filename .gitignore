@@ -1,0 +1,22 @@
+# Python e ferramentas locais
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Credenciais e configuração local (repositório público)
+.env
+.env.*
+*.pem
+*.key
+
+# Estado local do Databricks CLI / Asset Bundles
+.databricks/
+
+# Projeto de Power BI de teste (contém endereço do workspace e dados importados)
+*.pbip
+*.pbix
+*.SemanticModel/
+*.Report/
