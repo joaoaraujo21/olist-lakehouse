@@ -23,7 +23,7 @@ Desenho completo em [docs/design/fase-7-testes-cicd-orquestracao.md](../design/f
 |---|---|---|---|
 | 7.1 | Desenho técnico e decisões T1 a T8 | `fase-7.1/desenho-engenharia` | ✅ aprovada (ADRs 0022 a 0025; aguarda commit e PR) |
 | 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout` | `fase-7.2/qualidade-local` | 🟡 pronta, aguardando commit e PR |
-| 7.3 | Pacote `olist_lakehouse` com as funções puras e testes `pytest` + `chispa` | `fase-7.3/pacote-e-testes` | a iniciar |
+| 7.3 | Pacote `olist_lakehouse` com as funções puras e testes `pytest` + `chispa` | `fase-7.3/pacote-e-testes` | 🟡 pronta, aguardando commit e PR |
 | 7.4 | `databricks.yml`, targets `dev` e `prod`, parametrização e `bind` dos pipelines | `fase-7.4/asset-bundle` | a iniciar |
 | 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, alertas e `ops.run_log` | `fase-7.5/jobs` | a iniciar |
 | 7.6 | GitHub Actions, README de reprodução e encerramento | `fase-7.6/ci-e-encerramento` | a iniciar |
@@ -56,3 +56,20 @@ Medido antes de configurar, rodando o `ruff` nos 22 notebooks da `main`:
 Arquivos novos na raiz: `pyproject.toml` (projeto `olist-lakehouse`, grupo `dev` com `ruff`, `pre-commit` e `nbstripout`, e a configuração do `ruff`), `uv.lock`, `.pre-commit-config.yaml`, `.gitignore` e `.gitattributes`. O README ganhou a seção "Desenvolvimento local", a linha de `src/governanca/` e o dicionário v1.3.
 
 Limite: o `pre-commit` só atua em clone local; commits pela interface do Databricks não passam por ele. A 7.6 acrescenta a verificação no CI (ADR 0025).
+
+### 7.3 — Pacote e testes (2026-11-30)
+
+**Spike (pipeline descartável, apagado no fim):** o pipeline declarativo **não** importa o pacote sozinho (`ModuleNotFoundError`). Acrescentar a pasta `src` ao `sys.path` funciona, e o `os.getcwd()` do pipeline é a pasta do notebook, então `sys.path.append(os.path.dirname(os.getcwd()))` chega em `src/` sem caminho fixo e sem configuração. Confirmado também num notebook rodando como job. O pipeline, o schema temporário e a pasta de teste foram removidos.
+
+**Pacote `src/olist_lakehouse/`:** `silver_quality` (`Correcao`, `tipar`, `corrigir_formato`, `montar_regras`, `condicao_valida`, `motivos_reprovacao`, `isolar_reprovados`) e `streaming_live` (`clean_events`, `reduce_batch`, `risk_sql`, `with_risk`, mais `TS_FORMAT`, `STAGE_COLUMNS` e a configuração padrão de risco). Extraídas sem mudar a lógica; `risk_sql` e `with_risk` recebem a configuração por parâmetro e, no notebook, ficam dois atalhos que passam o `RISK_CONFIG` do notebook.
+
+**Notebooks:** `01_silver_pipeline` e `01_gold_orders_live` passaram a importar do pacote (e a acrescentar `src` ao `sys.path` na primeira célula de código). O que lê `spark.table` ficou nos notebooks.
+
+**Testes:** 22 testes `pytest` + `chispa` (caso normal, borda e nulo), todos passando em PySpark local 4.0 com Java 17: 12 da silver (tipagem, correção de formato, regras, condição válida, motivos, quarentena) e 10 do streaming (limpeza, redução do lote, risco). `ruff check` e `ruff format` limpos nos arquivos novos.
+
+**Achado:** com ANSI ligado (padrão do serverless), `clean_events` **estoura** se o `event_ts` vier fora do formato (`CANNOT_PARSE_TIMESTAMP`), em vez de virar nulo. Hoje não acontece, porque o simulador só gera datas válidas e as linhas quebradas caem em `_corrupt_record`. Ficou registrado em teste e como risco para a Fase 8 (a troca seria `try_to_timestamp`).
+
+**Problemas:** o Docker Desktop da máquina não baixa imagens (erro de proxy da própria instalação), então o `docker/test.Dockerfile` está escrito e **não foi testado**; os testes rodaram com um JDK portátil. No Windows o Spark procurou um `python` no PATH e achou o atalho da Microsoft Store: o `conftest.py` agora fixa o interpretador dos workers.
+
+**Validação no Databricks:** os testes `risco`, `merge` e `robustez` do notebook de streaming (tabelas de prova, nada gravado em `gold_orders_live`) rodaram como job com o pacote importado e passaram. A reexecução do pipeline `olist.silver` e da gold, com as mesmas contagens, depende de autorização do João (gasta cota e ocupa a vaga de pipeline).
+
