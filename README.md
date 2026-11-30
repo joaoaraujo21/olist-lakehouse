@@ -31,6 +31,9 @@ Unity Catalog: catálogo `olist` com os schemas `landing`, `bronze`, `silver`, `
 | `src/streaming/` | Monitor ao vivo: `gold_orders_live` (Structured Streaming, `foreachBatch` + `MERGE` idempotente) e a lista de pedidos em risco de atraso |
 | `src/quality/` | Resultados de qualidade, validação independente da silver, da gold e do monitor ao vivo, e documentação (comentários e tags) |
 | `src/governanca/` | Governança e LGPD (Fase 6): grupos e grants por camada, classificação e máscaras de coluna, filtro de linha regional, exclusão de cliente ponta a ponta e auditoria com validação consolidada; todos com modo `simulacao` e `executar` |
+| `src/olist_lakehouse/` | Pacote Python com as funções puras (DataFrame → DataFrame) da silver (`silver_quality`) e do monitor ao vivo (`streaming_live`), importado pelos notebooks e testado sem cluster |
+| `tests/` | Testes `pytest` + `chispa` do pacote, sobre PySpark local |
+| `docker/` | Imagem para rodar os testes sem instalar Java |
 | `resources/` | Definições versionadas do AI/BI Dashboard (`.lvdash.json`) e do espaço do Genie (`.geniespace.json`) |
 | `docs/adr/` | Registros de decisões de arquitetura (ADRs) |
 | `docs/design/` | Desenho técnico de cada fase |
@@ -64,6 +67,14 @@ uv sync                          # instala as ferramentas de desenvolvimento
 uv run pre-commit install        # liga os hooks no commit (clone local)
 uv run ruff check .              # lint de todo o repositório, inclusive notebooks
 uv run pre-commit run --all-files
+uv run pytest -q                 # testes do pacote (precisa de Java 17+ para o PySpark local)
+```
+
+Sem Java na máquina, os testes rodam por Docker:
+
+```
+docker build -f docker/test.Dockerfile -t olist-tests .
+docker run --rm -v "$PWD/src:/app/src" -v "$PWD/tests:/app/tests" olist-tests
 ```
 
 Os hooks só atuam em commits feitos num clone local; commits pela interface do Databricks não passam por eles (a integração contínua da etapa 7.6 cobre isso).

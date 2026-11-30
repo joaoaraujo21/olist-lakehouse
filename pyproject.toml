@@ -6,13 +6,26 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
 
-# Ferramentas de desenvolvimento (uv sync). Os testes (pytest, chispa, pyspark) entram na etapa 7.3.
+# Ferramentas de desenvolvimento e de teste (uv sync instala os dois grupos).
+# pyspark acompanha a versão do Spark do compute serverless do Databricks.
 [dependency-groups]
 dev = [
     "ruff>=0.17,<0.18",
     "pre-commit>=4.7,<5",
     "nbstripout>=0.9,<1",
 ]
+test = [
+    "pytest>=8,<9",
+    "chispa>=0.11,<1",
+    "pyspark>=4.0,<4.1",
+]
+
+[tool.uv]
+default-groups = ["dev", "test"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
@@ -27,6 +40,9 @@ extend-exclude = ["setup/00_setup_olist.ipynb"]
 select = ["E", "F", "I"]
 # E501 (linha longa): SQL e textos longos em notebooks; o formato só vale para o pacote e os testes (ADR 0025).
 ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["olist_lakehouse"]
 
 [tool.ruff.lint.per-file-ignores]
 # `l` é o nome da linha de verificação nas tabelas de resultado da governança.
