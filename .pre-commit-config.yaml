@@ -1,0 +1,23 @@
+# Instalação (uma vez, num clone local do repositório): uv sync && uv run pre-commit install
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+
+  # Notebooks vão para o Git sem outputs (regra do projeto): o hook limpa antes do commit.
+  - repo: https://github.com/kynan/nbstripout
+    rev: 0.9.2
+    hooks:
+      - id: nbstripout
+        # O Databricks grava execution_count 0 nos notebooks; --keep-count só tira os outputs e deixa isso como está.
+        args: [--keep-count]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key

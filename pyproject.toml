@@ -1,0 +1,33 @@
+[project]
+name = "olist-lakehouse"
+version = "0.1.0"
+description = "Lakehouse da Olist no Databricks: simulador, medalhão, métricas oficiais, streaming e governança (projeto de estudo)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+# Ferramentas de desenvolvimento (uv sync). Os testes (pytest, chispa, pyspark) entram na etapa 7.3.
+[dependency-groups]
+dev = [
+    "ruff>=0.17,<0.18",
+    "pre-commit>=4.7,<5",
+    "nbstripout>=0.9,<1",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+# Variáveis que o Databricks injeta nos notebooks; sem isto o ruff acusa "nome indefinido".
+builtins = ["spark", "dbutils", "display", "displayHTML", "sc", "sqlContext"]
+# Células `%sql` do setup não são Python e o ruff não as reconhece como magic.
+extend-exclude = ["setup/00_setup_olist.ipynb"]
+
+[tool.ruff.lint]
+# Erros (E), pyflakes (F: nome indefinido, import e variável não usados) e ordem dos imports (I).
+select = ["E", "F", "I"]
+# E501 (linha longa): SQL e textos longos em notebooks; o formato só vale para o pacote e os testes (ADR 0025).
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# `l` é o nome da linha de verificação nas tabelas de resultado da governança.
+"src/governanca/*.ipynb" = ["E741"]

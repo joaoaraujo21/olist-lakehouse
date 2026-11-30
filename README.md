@@ -30,11 +30,12 @@ Unity Catalog: catálogo `olist` com os schemas `landing`, `bronze`, `silver`, `
 | `src/gold/` | Modelo dimensional (materialized views), agregados e Metric Views dos KPIs oficiais |
 | `src/streaming/` | Monitor ao vivo: `gold_orders_live` (Structured Streaming, `foreachBatch` + `MERGE` idempotente) e a lista de pedidos em risco de atraso |
 | `src/quality/` | Resultados de qualidade, validação independente da silver, da gold e do monitor ao vivo, e documentação (comentários e tags) |
+| `src/governanca/` | Governança e LGPD (Fase 6): grupos e grants por camada, classificação e máscaras de coluna, filtro de linha regional, exclusão de cliente ponta a ponta e auditoria com validação consolidada; todos com modo `simulacao` e `executar` |
 | `resources/` | Definições versionadas do AI/BI Dashboard (`.lvdash.json`) e do espaço do Genie (`.geniespace.json`) |
 | `docs/adr/` | Registros de decisões de arquitetura (ADRs) |
 | `docs/design/` | Desenho técnico de cada fase |
 | `docs/progresso/` | Diário de bordo: o que foi feito, decisões e pendências por fase |
-| `docs/dicionario_metricas.md` | Definição oficial dos KPIs e da visão ao vivo (v1.2) |
+| `docs/dicionario_metricas.md` | Definição oficial dos KPIs e da visão ao vivo (v1.3) |
 
 ## Como executar
 
@@ -50,7 +51,22 @@ Ambiente: Databricks Free Edition (compute serverless).
 
 8. Streaming (Fase 5): execute o simulador com `modo = stream` (uma fatia de horas por vez, ou várias com `fatias_por_execucao`), a bronze com `entidades = order_status_events,orders` e `src/streaming/01_gold_orders_live` (`teste_leitura = nao`) para atualizar `gold_orders_live` e a view `vw_pedidos_em_risco`; `src/quality/06_validacao_live` valida o monitor e `07_documentacao_live` aplica comentários e tags. Os testes do monitor rodam no próprio notebook (`teste_leitura`).
 
+9. Governança (Fase 6, nesta ordem, cada um primeiro em `simulacao`): `src/governanca/01_perfis_e_grants` (os grupos de conta precisam existir), `02_classificacao_e_mascaras`, `03_filtro_de_linha_regional` e `05_auditoria_e_validacao_consolidada`. O `04_exclusao_de_cliente` roda só sob demanda, para um titular.
+
 O passo a passo de cada fase e as decisões estão em `docs/progresso/` e `docs/adr/`.
+
+## Desenvolvimento local
+
+Qualidade de código (Fase 7, [ADR 0025](docs/adr/0025-ci-no-github-actions-e-qualidade-local.md)): `uv` para o ambiente, `ruff` para o lint e `pre-commit` com `nbstripout` para manter os notebooks sem *outputs*.
+
+```
+uv sync                          # instala as ferramentas de desenvolvimento
+uv run pre-commit install        # liga os hooks no commit (clone local)
+uv run ruff check .              # lint de todo o repositório, inclusive notebooks
+uv run pre-commit run --all-files
+```
+
+Os hooks só atuam em commits feitos num clone local; commits pela interface do Databricks não passam por eles (a integração contínua da etapa 7.6 cobre isso).
 
 ## Roadmap
 
@@ -60,7 +76,7 @@ O passo a passo de cada fase e as decisões estão em `docs/progresso/` e `docs/
 - [x] Fase 3 — CDC e SCD2
 - [x] Fase 4 — Gold, métricas e dashboard
 - [x] Fase 5 — Streaming e monitor de atrasos
-- [ ] Fase 6 — Governança e LGPD
+- [x] Fase 6 — Governança e LGPD
 - [ ] Fase 7 — Testes, CI/CD e orquestração
 - [ ] Fase 8 — Performance
 
