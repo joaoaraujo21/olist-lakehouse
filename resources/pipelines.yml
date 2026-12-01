@@ -1,0 +1,37 @@
+# Pipelines declarativos da silver e da gold. Nomes, catálogo e schemas seguem as variáveis do bundle:
+# em prod ficam como hoje (olist.silver, schema silver); em dev, schemas com o prefixo dev_.
+resources:
+  pipelines:
+    silver:
+      name: olist.silver
+      catalog: ${var.catalog}
+      schema: ${var.prefixo}silver
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      photon: true
+      configuration:
+        olist.catalogo: ${var.catalog}
+        olist.prefixo: ${var.prefixo}
+      libraries:
+        - notebook:
+            path: ../src/silver/01_silver_pipeline.ipynb
+        - notebook:
+            path: ../src/silver/02_silver_historico.ipynb
+
+    gold:
+      name: olist.gold
+      catalog: ${var.catalog}
+      schema: ${var.prefixo}gold
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      photon: true
+      configuration:
+        olist.catalogo: ${var.catalog}
+        olist.prefixo: ${var.prefixo}
+      libraries:
+        - notebook:
+            path: ../src/gold/01_gold_modelo.ipynb
+        - notebook:
+            path: ../src/gold/03_gold_agregados.ipynb

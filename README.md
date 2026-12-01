@@ -33,6 +33,7 @@ Unity Catalog: catálogo `olist` com os schemas `landing`, `bronze`, `silver`, `
 | `src/governanca/` | Governança e LGPD (Fase 6): grupos e grants por camada, classificação e máscaras de coluna, filtro de linha regional, exclusão de cliente ponta a ponta e auditoria com validação consolidada; todos com modo `simulacao` e `executar` |
 | `src/olist_lakehouse/` | Pacote Python com as funções puras (DataFrame → DataFrame) da silver (`silver_quality`) e do monitor ao vivo (`streaming_live`), importado pelos notebooks e testado sem cluster |
 | `tests/` | Testes `pytest` + `chispa` do pacote, sobre PySpark local |
+| `databricks.yml` e `resources/*.yml` | Asset Bundle: pipelines da silver e da gold e o dashboard como código, com os ambientes `dev` e `prod` (o dashboard só em `prod`) |
 | `docker/` | Imagem para rodar os testes sem instalar Java |
 | `resources/` | Definições versionadas do AI/BI Dashboard (`.lvdash.json`) e do espaço do Genie (`.geniespace.json`) |
 | `docs/adr/` | Registros de decisões de arquitetura (ADRs) |
@@ -78,6 +79,18 @@ docker run --rm -v "$PWD/src:/app/src" -v "$PWD/tests:/app/tests" olist-tests
 ```
 
 Os hooks só atuam em commits feitos num clone local; commits pela interface do Databricks não passam por eles (a integração contínua da etapa 7.6 cobre isso).
+
+## Implantação (Asset Bundle)
+
+O `databricks.yml` define dois ambientes sobre o mesmo catálogo ([ADR 0023](docs/adr/0023-ambientes-dev-e-prod-por-prefixo-e-bind.md)): `dev` (schemas com o prefixo `dev_`) e `prod` (os nomes atuais). O endereço do workspace não fica no arquivo: vem do perfil da CLI ou das variáveis `DATABRICKS_HOST` e `DATABRICKS_TOKEN`.
+
+```
+databricks bundle validate -t dev --profile <perfil>
+databricks bundle plan -t dev --profile <perfil>
+databricks bundle deploy -t dev --profile <perfil>
+```
+
+Os notebooks dos pipelines leem o catálogo e o prefixo da configuração do pipeline (`olist.catalogo` e `olist.prefixo`). Os demais notebooks ainda usam os nomes fixos; eles são parametrizados junto com os jobs (etapa 7.5). O `prod` adota os pipelines existentes com `databricks bundle deployment bind` (só com autorização).
 
 ## Roadmap
 

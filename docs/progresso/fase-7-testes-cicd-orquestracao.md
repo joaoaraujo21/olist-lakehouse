@@ -14,6 +14,8 @@ Transformar o que foi feito pela interface em um projeto reproduzível: testes n
 - **Proteger a `main`** no GitHub e apagar a branch antiga `fase-5.3/gold-orders-live` (se ainda existir).
 - **Parametrizar `dev` e `prod`** por prefixo de schema (restrição do Free Edition).
 - Os notebooks de governança (`src/governanca`) têm modo `simulacao` e `executar`: servem de base para tarefas de job.
+- **Validação da silver e exclusão de cliente:** `quality/02_validacao_silver` reprova 6 verificações de `customers` (diferença de 2 `customer_id`) por causa da exclusão da 6.4. Ajustar para descontar as exclusões concluídas antes de ligar a validação ao job (7.5).
+- **`clean_events` e ANSI:** `event_ts` fora do formato estoura no serverless; avaliar `try_to_timestamp` (Fase 8).
 
 ## Etapas
 
@@ -23,8 +25,8 @@ Desenho completo em [docs/design/fase-7-testes-cicd-orquestracao.md](../design/f
 |---|---|---|---|
 | 7.1 | Desenho técnico e decisões T1 a T8 | `fase-7.1/desenho-engenharia` | ✅ aprovada (ADRs 0022 a 0025; aguarda commit e PR) |
 | 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout` | `fase-7.2/qualidade-local` | 🟡 pronta, aguardando commit e PR |
-| 7.3 | Pacote `olist_lakehouse` com as funções puras e testes `pytest` + `chispa` | `fase-7.3/pacote-e-testes` | 🟡 pronta, aguardando commit e PR |
-| 7.4 | `databricks.yml`, targets `dev` e `prod`, parametrização e `bind` dos pipelines | `fase-7.4/asset-bundle` | a iniciar |
+| 7.3 | Pacote `olist_lakehouse` com as funções puras e testes `pytest` + `chispa` | `fase-7.3/pacote-e-testes` | ✅ mergeada (PR #22) |
+| 7.4 | `databricks.yml`, targets `dev` e `prod`, parametrização dos pipelines e `bind` | `fase-7.4/asset-bundle` | 🟡 pronta, aguardando commit e PR (deploy e `bind` pendentes de autorização) |
 | 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, alertas e `ops.run_log` | `fase-7.5/jobs` | a iniciar |
 | 7.6 | GitHub Actions, README de reprodução e encerramento | `fase-7.6/ci-e-encerramento` | a iniciar |
 
@@ -71,5 +73,28 @@ Limite: o `pre-commit` só atua em clone local; commits pela interface do Databr
 
 **Problemas:** o Docker Desktop da máquina não baixa imagens (erro de proxy da própria instalação), então o `docker/test.Dockerfile` está escrito e **não foi testado**; os testes rodaram com um JDK portátil. No Windows o Spark procurou um `python` no PATH e achou o atalho da Microsoft Store: o `conftest.py` agora fixa o interpretador dos workers.
 
-**Validação no Databricks:** os testes `risco`, `merge` e `robustez` do notebook de streaming (tabelas de prova, nada gravado em `gold_orders_live`) rodaram como job com o pacote importado e passaram. A reexecução do pipeline `olist.silver` e da gold, com as mesmas contagens, depende de autorização do João (gasta cota e ocupa a vaga de pipeline).
+**Validação no Databricks:** os testes `risco`, `merge` e `robustez` do notebook de streaming (tabelas de prova, nada gravado em `gold_orders_live`) rodaram como job com o pacote importado e passaram.
+
+**Reexecução do pipeline `olist.silver`** (update normal, autorizado pelo João, com o pacote importado): terminou `COMPLETED`, sem evento de erro ou aviso no log, e as **15 tabelas** (10 da silver, os 2 históricos e 3 quarentenas) ficaram com **exatamente as mesmas contagens** de antes.
+
+**Validação independente da silver (`quality.validacao_resultados`):** 67 verificações OK e **6 reprovadas, todas de `customers` e `customers_historico`, todas com diferença de exatamente 2** (por exemplo, `bronze_igual_landing` com 107.639 esperado contra 107.637). São os 2 `customer_id` do titular de teste excluído na 6.4: a validação compara com os arquivos da landing, que ainda têm a pessoa (ADR 0020), e não era rodada desde 2026-11-13. **Não vem da extração** (as contagens da silver não mudaram com o update). Como o `ciclo_batch` da 7.5 inclui essa validação, a correção precisa vir antes: descontar as exclusões concluídas (`ops.exclusoes_lgpd`, soma de `qtd_customer_ids` = 2). **Reexecução do pipeline `olist.silver`** (update normal, autorizado pelo João, com o pacote importado): terminou `COMPLETED`, sem evento de erro ou aviso no log, e as **15 tabelas** (10 da silver, os 2 históricos e 3 quarentenas) ficaram com **exatamente as mesmas contagens** de antes.
+
+**Validação independente da silver (`quality.validacao_resultados`):** 67 verificações OK e **6 reprovadas, todas de `customers` e `customers_historico`, e todas com diferença de exatamente 2** (por exemplo, `bronze_igual_landing` 107.639 esperado contra 107.637). São os 2 `customer_id` do titular de teste excluído na 6.4: a validação compara com os arquivos da landing, que ainda têm a pessoa (ADR 0020), e ela não era rodada desde 2026-11-13. **Não vem da extração** (as contagens da silver não mudaram com o update). Como o `ciclo_batch` da 7.5 inclui essa validação, a correção precisa vir antes: descontar as exclusões concluídas (`ops.exclusoes_lgpd`, soma de `qtd_customer_ids` = 2).
+
+### 7.4 — Asset Bundle (2026-11-30)
+
+Levantamento: os pipelines `olist.silver` e `olist.gold` são serverless, não contínuos, com o catálogo `olist` e os schemas `silver` e `gold` e sem configuração; os 4 notebooks já liam o catálogo de `olist.catalogo` (padrão `olist`) e tinham só 18 nomes qualificados com o schema fixo. A CLI (v1.14) tem `bundle plan`, `bundle generate pipeline` e `bundle deployment bind`.
+
+Entregas:
+
+- `databricks.yml`: variáveis `catalog`, `prefixo` e `warehouse`; targets `dev` (modo `development`, prefixo `dev_`) e `prod` (modo `production`); `sync` enxuto (sem `docs/`, `tests/`, `docker/` e `uv.lock`). **Sem o endereço do workspace.**
+- `resources/pipelines.yml`: pipelines `silver` e `gold` com o catálogo, o schema e a configuração (`olist.catalogo`, `olist.prefixo`) vindos das variáveis.
+- Dashboard de métricas como recurso **só do target `prod`** (em `databricks.yml`, com o `warehouse_id` procurado pelo nome). Ajuste de escopo: as consultas do JSON usam `olist.gold.<tabela>` e, no Git folder, o `.lvdash.json` é o próprio objeto de dashboard; trocar os nomes por não qualificados (para um dashboard isolado em `dev`) quebraria o dashboard atual. O arquivo não foi alterado.
+- Os 4 notebooks dos pipelines leem `PREFIXO = spark.conf.get("olist.prefixo", "")` e qualificam os schemas com ele (18 trocas); com o padrão vazio, os nomes são os de hoje.
+
+Verificado (sem deploy): `bundle validate` OK em `dev` e `prod` só com o perfil da CLI; `bundle plan -t dev` cria 2 pipelines e `-t prod` cria 2 pipelines e 1 dashboard; os valores resolvidos conferem (dev: `dev_silver`, `dev_gold`, prefixo `dev_`; prod: `silver`, `gold`, prefixo vazio); `ruff check` limpo.
+
+Decisão de escopo: a parametrização dos **demais** notebooks (bronze, simulador, quality, governança, streaming, setup) fica para a 7.5, junto com os jobs que os executam; o ambiente `dev` completo, do zero, só existe quando os jobs existirem.
+
+Pendente de autorização do João (mexe no workspace): `bundle deploy -t dev` (cria 2 pipelines de teste, sem executar nada) e `bundle deployment bind` + `deploy -t prod`, que **troca a origem do código dos pipelines de produção** do Git folder para os arquivos do bundle.
 

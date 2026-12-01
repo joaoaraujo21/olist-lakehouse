@@ -1,0 +1,56 @@
+# Asset Bundle do Olist Lakehouse (ADR 0023). O endereço do workspace NÃO fica aqui: o repositório é público.
+# Local: databricks bundle validate -t dev --profile <perfil>. No CI: variáveis DATABRICKS_HOST e DATABRICKS_TOKEN.
+bundle:
+  name: olist_lakehouse
+
+include:
+  - resources/*.yml
+
+# O deploy só precisa do código: documentação, testes e Docker ficam de fora.
+sync:
+  exclude:
+    - docs/**
+    - tests/**
+    - docker/**
+    - uv.lock
+
+variables:
+  catalog:
+    description: Catálogo do Unity Catalog onde ficam os schemas do projeto.
+    default: olist
+  prefixo:
+    description: Prefixo dos schemas (bronze, silver, gold, quality, ops). Vazio em prod; dev_ em dev.
+    default: ""
+  warehouse:
+    description: Nome do SQL warehouse usado pelo dashboard.
+    default: Serverless Starter Warehouse
+  warehouse_id:
+    description: Id do SQL warehouse do dashboard (procurado pelo nome).
+    lookup:
+      warehouse: ${var.warehouse}
+
+targets:
+  # Ambiente de teste: nasce do repositório, com schemas dev_bronze, dev_silver, etc. no mesmo catálogo.
+  dev:
+    mode: development
+    default: true
+    variables:
+      prefixo: dev_
+
+  # Produção: os pipelines atuais (olist.silver e olist.gold) são adotados com `bundle deployment bind`,
+  # sem recriar (ADR 0023). Só com autorização explícita.
+  prod:
+    mode: production
+    workspace:
+      root_path: ~/.bundle/${bundle.name}/${bundle.target}
+    permissions:
+      - user_name: ${workspace.current_user.userName}
+        level: CAN_MANAGE
+    # O dashboard só existe em prod: as consultas dele usam olist.gold.<tabela> (nome qualificado) e o
+    # arquivo é o mesmo que o Git folder mostra como dashboard; um dev isolado exigiria mudar as consultas.
+    resources:
+      dashboards:
+        metricas:
+          display_name: Olist Lakehouse - Métricas Oficiais
+          file_path: ./resources/olist_metricas.lvdash.json
+          warehouse_id: ${var.warehouse_id}

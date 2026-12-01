@@ -110,7 +110,7 @@ Retries com intervalo, `timeout` por tarefa, notificação por e-mail em falha e
 
 ### T8 — O que entra no bundle
 
-**Recomendação:** pipelines `silver` e `gold`; os 3 jobs; o dashboard (`resources/olist_metricas.lvdash.json`); os notebooks de `src/`. **Fora:** o espaço do Genie (API própria, sem recurso no bundle) e as Metric Views (continuam criadas por notebook, como tarefa idempotente do job).
+**Recomendação:** pipelines `silver` e `gold`; os 3 jobs; o dashboard (`resources/olist_metricas.lvdash.json`, só no target `prod`, ajuste da 7.4: as consultas são qualificadas e o arquivo é o objeto de dashboard do Git folder); os notebooks de `src/`. **Fora:** o espaço do Genie (API própria, sem recurso no bundle) e as Metric Views (continuam criadas por notebook, como tarefa idempotente do job).
 
 ## 5. Etapas propostas
 
@@ -119,8 +119,8 @@ Retries com intervalo, `timeout` por tarefa, notificação por e-mail em falha e
 | 7.1 | Este desenho, ADRs 0022 a 0025 e a aprovação das decisões | `fase-7.1/desenho-engenharia` |
 | 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout`, `ruff check` limpo nos notebooks | `fase-7.2/qualidade-local` |
 | 7.3 | Pacote `olist_lakehouse` com as funções puras, testes `pytest` + `chispa`, spike do import no pipeline | `fase-7.3/pacote-e-testes` |
-| 7.4 | `databricks.yml`: variáveis de catálogo e prefixo, pipelines e dashboard como recursos, targets `dev` e `prod`, parametrização dos notebooks, `bind` dos pipelines atuais | `fase-7.4/asset-bundle` |
-| 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, retries, e-mail de falha, `ops.run_log` | `fase-7.5/jobs` |
+| 7.4 | `databricks.yml`: variáveis de catálogo e prefixo, pipelines e dashboard como recursos, targets `dev` e `prod`, parametrização dos 4 notebooks dos pipelines, `bind` dos pipelines atuais | `fase-7.4/asset-bundle` |
+| 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, parametrização dos demais notebooks (catálogo e prefixo), retries, e-mail de falha, `ops.run_log` | `fase-7.5/jobs` |
 | 7.6 | GitHub Actions, README de reprodução, ADRs finais, dicionário (se mudar), encerramento | `fase-7.6/ci-e-encerramento` |
 
 ## 6. Como será validado
