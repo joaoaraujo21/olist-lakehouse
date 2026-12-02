@@ -1,6 +1,6 @@
 # ADR 0025 — CI no GitHub Actions e qualidade de código local
 
-- **Status:** aceito (implementação nas etapas 7.2 e 7.6)
+- **Status:** aceito (implementado nas etapas 7.2 e 7.6; detalhes da 7.6 no [ADR 0027](0027-ci-e-dashboard-fora-do-bundle.md))
 - **Data:** 2026-11-28
 - **Fase:** 7 — Testes, CI/CD e orquestração
 - **Desenho:** [T5 e T6](../design/fase-7-testes-cicd-orquestracao.md)

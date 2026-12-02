@@ -1,7 +1,7 @@
 # Fase 7 — Testes, CI/CD e orquestração
 
 - **Período:** iniciada em 2026-11-28
-- **Status:** 🟡 em andamento — 7.1 (desenho) aprovada em 2026-11-28; próxima: 7.2 (qualidade local)
+- **Status:** ✅ concluída em 2026-12-02 — 7.1 a 7.6 entregues; o primeiro PR da 7.6 é a prova do CI no GitHub (ver "Limites" da 7.6)
 
 ## Objetivo
 
@@ -9,13 +9,15 @@ Transformar o que foi feito pela interface em um projeto reproduzível: testes n
 
 ## Pendências herdadas
 
-- **Reaplicar os grants da gold depois do pipeline gold:** o `SELECT` da gold é por objeto (ADR 0016); a tarefa deve ficar no job, depois do pipeline `olist.gold` (Fase 6).
-- **Agendar o ciclo do stream** (simulador, bronze seletiva e leitura) e o pipeline da silver e da gold (Fase 5).
-- **Proteger a `main`** no GitHub e apagar a branch antiga `fase-5.3/gold-orders-live` (se ainda existir).
-- **Parametrizar `dev` e `prod`** por prefixo de schema (restrição do Free Edition).
-- Os notebooks de governança (`src/governanca`) têm modo `simulacao` e `executar`: servem de base para tarefas de job.
-- **Validação da silver e exclusão de cliente:** `quality/02_validacao_silver` reprova 6 verificações de `customers` (diferença de 2 `customer_id`) por causa da exclusão da 6.4. Ajustar para descontar as exclusões concluídas antes de ligar a validação ao job (7.5).
-- **`clean_events` e ANSI:** `event_ts` fora do formato estoura no serverless; avaliar `try_to_timestamp` (Fase 8).
+- ✅ **Reaplicar os grants da gold depois do pipeline gold:** tarefa `perfis_e_grants` do `ciclo_batch`, só em `prod` (7.5).
+- ✅ **Agendar o ciclo do stream e da silver/gold:** jobs `ciclo_batch` e `ciclo_stream` criados; a agenda nasce **pausada** por decisão (cota do Free Edition), ligar é uma linha no `resources/jobs.yml`.
+- 🟡 **Proteger a `main`:** configuração do repositório (a branch antiga `fase-5.3/gold-orders-live` já não existe), feita pelo João depois do primeiro CI verde (roteiro da 7.6); exige os quatro jobs do CI.
+- ✅ **Parametrizar `dev` e `prod`:** variáveis `catalog`, `prefixo` e `ambiente` do bundle e widgets nos notebooks (7.4 e 7.5).
+- ✅ **Validação da silver e exclusão de cliente:** a validação desconta as exclusões concluídas (7.5); a da gold também.
+- ➡️ **`clean_events` e ANSI:** `event_ts` fora do formato estoura no serverless; avaliar `try_to_timestamp` (Fase 8).
+- ➡️ **Dashboard fora do bundle e alerta SQL:** adotar o dashboard com o arquivo exportado e criar o alerta sobre `REPROVADA > 0` ficam para a Fase 8 (ADR 0027).
+- ➡️ **Teste real com usuário em `olist_gestor`/`olist_analista`** (Fase 6): continua só pelo console da conta.
+- ➡️ **Docker dos testes:** `docker/test.Dockerfile` segue sem teste (o Docker Desktop da máquina não baixa imagens); o CI é a fonte da verdade.
 
 ## Etapas
 
@@ -27,8 +29,8 @@ Desenho completo em [docs/design/fase-7-testes-cicd-orquestracao.md](../design/f
 | 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout` | `fase-7.2/qualidade-local` | 🟡 pronta, aguardando commit e PR |
 | 7.3 | Pacote `olist_lakehouse` com as funções puras e testes `pytest` + `chispa` | `fase-7.3/pacote-e-testes` | ✅ mergeada (PR #22) |
 | 7.4 | `databricks.yml`, targets `dev` e `prod`, parametrização dos pipelines e `bind` | `fase-7.4/asset-bundle` | 🟡 pronta, aguardando commit e PR (deploy e `bind` pendentes de autorização) |
-| 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, alertas e `ops.run_log` | `fase-7.5/jobs` | a iniciar |
-| 7.6 | GitHub Actions, README de reprodução e encerramento | `fase-7.6/ci-e-encerramento` | a iniciar |
+| 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, alertas e `ops.run_log` | `fase-7.5/jobs` | ✅ mergeada (PR #24); alerta SQL não criado |
+| 7.6 | GitHub Actions, README de reprodução e encerramento | `fase-7.6/ci-e-encerramento` | ✅ pronta, aguardando commit, PR e o primeiro CI (ADR 0027) |
 
 ## O que foi feito
 
@@ -98,3 +100,47 @@ Decisão de escopo: a parametrização dos **demais** notebooks (bronze, simulad
 
 Pendente de autorização do João (mexe no workspace): `bundle deploy -t dev` (cria 2 pipelines de teste, sem executar nada) e `bundle deployment bind` + `deploy -t prod`, que **troca a origem do código dos pipelines de produção** do Git folder para os arquivos do bundle.
 
+### 7.5 — Jobs, parametrização e `ops.run_log` (2026-12-01)
+
+Decisões em [ADR 0026](../adr/0026-parametrizacao-dos-jobs-e-escopo-da-governanca-por-ambiente.md).
+
+- **Passo 0 (validação da silver):** a landing de `customers` passou a ser lida sem as chaves excluídas pela LGPD, e uma verificação nova (`exclusoes_lgpd_descontadas`) exige que essas chaves sejam iguais à soma de `qtd_customer_ids` das exclusões concluídas. Execução avulsa em produção: **74 verificações OK, 0 reprovadas** (as 6 reprovadas da 7.3 voltaram a OK; a nova verificação deu 2 esperado e 2 obtido).
+- **Parametrização:** widgets `catalogo` e `prefixo` em `bronze/01_bronze_ingestao`, `simulador/01_simulador_base`, `streaming/01_gold_orders_live`, `gold/02_metric_views` e `quality/02`, `04` e `06`. A fonte `olist_source` continua compartilhada. `ruff check` limpo.
+- **Notebooks novos:** `setup/01_setup_ambiente` (schemas e volumes com prefixo) e `ops/01_run_log` (tabela `ops.run_log`, `MERGE` por `run_id`, leitura da execução pelo SDK).
+- **Jobs (`resources/jobs.yml`):** `ciclo_batch` (bronze → silver → gold → Metric Views → validações; grants e auditoria só em prod por uma tarefa de condição; `run_log` com `ALL_DONE`; agenda pausada) e `ciclo_stream` (simulador → bronze seletiva → `gold_orders_live` → validação → `run_log`). `exclusao_cliente` fica só no target `prod` (`databricks.yml`). E-mail de falha, `timeout`, 1 retry nos notebooks e nenhum nos pipelines e no simulador.
+- **Verificado sem deploy:** `bundle validate` OK em `dev` e `prod`; `bundle plan`: `dev` com 4 recursos, `prod` com 12.
+- **Pendente de autorização:** `bundle deploy -t dev`, `setup/01_setup_ambiente` e simulador em `dev` (poucos dias), execução do `ciclo_batch` e do `ciclo_stream` em `dev`, falha forçada (retry e e-mail), alerta SQL (verificar se o Free Edition permite) e `bind` + `deploy -t prod`.
+- **Limites:** `dev` prova o mecanismo com poucos dias, não os KPIs oficiais; a governança só roda em prod; os parâmetros do `exclusao_cliente` ficam no histórico da execução.
+
+### 7.5 — Execução em `dev` e `prod` (2026-12-01, autorizada)
+
+- **`dev`:** `bundle deploy -t dev` (2 pipelines e 2 jobs), `setup/01_setup_ambiente` com `dev_`, simulador em lote até 2026-10-09 (220 pedidos) e `ciclo_batch` do zero. Três falhas reais encontradas e corrigidas em `quality/04_validacao_gold`: divisão por zero (sem pedido entregue, a função `dividir` devolve nulo), `NoneType * int` na soma de lead time e verificações que só fazem sentido em prod (dashboard e critério 6, agora puladas em `dev`). Resultado final: `ciclo_batch` em `dev` **SUCCESS** (73 verificações da silver e 92 da gold OK; governança excluída pela condição `so_prod`; `dev_ops.run_log` com a linha da execução).
+- **`ciclo_stream` em `dev`:** falhou na tarefa do simulador por desenho: o modo `stream` exige os dias até 2028-08-21 gerados em lote e o `dev` só tem 34 dias. Serviu como **falha forçada**: o simulador não teve retry, as tarefas seguintes ficaram `UPSTREAM_FAILED`, o `run_log` registrou `FAILED` e a tarefa final falhou para disparar o e-mail. O caminho feliz do stream segue provado em prod (Fase 5).
+- **`prod`:** `bundle deployment bind` dos pipelines `olist.silver` e `olist.gold` e `deploy -t prod` (10 recursos: 2 pipelines adotados, 3 jobs e permissões). A origem do código dos pipelines passou do Git folder para os arquivos do bundle. `ciclo_batch` em prod: a 1ª execução reprovou 10 verificações da gold por causa dos 2 `customer_id` excluídos na 6.4 (mesma causa da silver: o pedido continua sem cliente). A validação passou a descontar esses pedidos (recorte sem cadastro, recompra, SLA e `fatos_sem_dimensao` esperam o número de pedidos de cliente excluído). 2ª execução: **SUCCESS** nas 10 tarefas (inclui `perfis_e_grants` e `auditoria_consolidada`); contagens iguais às de antes (silver.orders 99.291, customers 99.289, fact_orders 99.291, fact_order_items 112.514).
+- **Dashboard fora do bundle:** `bind` do dashboard existente deu plano "recriar" (o arquivo do bundle não é o dashboard publicado e o `{}` do repositório local o esvaziaria). Foi desvinculado e removido do target `prod` (`databricks.yml` atualizado em `codigo-referencia/fase-7/7.5/`); o dashboard segue gerenciado pelo workspace. **Pendência:** decidir se adota o dashboard no bundle com o JSON real exportado.
+- **Alerta SQL:** não criado. A CLI (v1.14) só aceita alerta ligado a uma consulta salva e a API nova recusou o corpo; o e-mail de falha dos jobs cobre a necessidade. Reavaliar na 7.6.
+
+### 7.6 — CI, README de reprodução e encerramento (2026-12-02)
+
+Decisões D1 a D4 aprovadas na opção recomendada; registro no [ADR 0027](../adr/0027-ci-e-dashboard-fora-do-bundle.md).
+
+- **CI (`.github/workflows/ci.yml`):** quatro jobs em todo PR e em push na `main`: `lint` (`ruff check` em tudo e `ruff format --check` em `src/olist_lakehouse`, `tests` e `scripts`), `notebooks-limpos`, `testes` (`pytest` com PySpark local e Java 17) e `bundle-validate` (`dev` e `prod`, só em PR do próprio repositório). Permissão mínima do `GITHUB_TOKEN`, cache do `uv` e cancelamento de execuções antigas da mesma branch.
+- **Deploy manual (`.github/workflows/deploy-dev.yml`):** `workflow_dispatch`, só a partir da `main`, valida e implanta no `dev`; não executa jobs e não toca em `prod`.
+- **Notebooks sem outputs:** `scripts/verificar_notebooks.py` (com 3 testes) cobre os commits feitos pela interface do Databricks, que não passam pelo `pre-commit`. O `pythonpath` do `pytest` passou a incluir `scripts`.
+- **Bundle:** o dashboard saiu do target `prod` e as variáveis `warehouse` e `warehouse_id` foram removidas (ADR 0027).
+- **README:** estrutura atualizada (`.github/`, `scripts/`, `src/ops/`, jobs), seção de reprodução por código, seção de integração contínua e Fase 7 marcada no roadmap.
+- **Verificado localmente:** `ruff check` limpo, `ruff format --check` limpo, **25 testes** passando (22 do pacote e 3 do script), `bundle validate` OK em `dev` e `prod` com o perfil da CLI e os dois workflows lidos como YAML válido.
+- **Primeira execução do CI (PR #25):** `lint`, `notebooks-limpos` e `testes` passaram; `bundle-validate` falhou na autenticação ("cannot configure default credentials"), reproduzido localmente sem credenciais, e o mesmo bundle valida OK em `dev` e `prod` quando o host e o token chegam por variável de ambiente. Causa: os *secrets* ainda não existiam ou estavam vazios. Correção: os dois workflows ganharam um passo "Conferir credenciais" que falha com mensagem clara (secret ausente ou host sem `https://`), sem imprimir valores.
+- **Limites:** o CI só se prova no GitHub, no PR da 7.6; o `bundle-validate` depende dos *secrets* `DATABRICKS_HOST` e `DATABRICKS_TOKEN` (token dedicado, 30 dias, criado pelo João; roteiro local) e, sem eles, o job falha por falta de credencial. As ações usam tags de versão (`@v4`, `@v5`) e o `databricks/setup-cli@main`; fixar por *hash* é um endurecimento possível.
+
+## Encerramento
+
+A fase transformou o projeto feito pela interface em um projeto reproduzível (épico E7):
+
+- **Testes e qualidade:** pacote `olist_lakehouse` com as funções puras da silver e do streaming, 25 testes `pytest` + `chispa` sem cluster, `ruff` (check e format) e `pre-commit` com `nbstripout`.
+- **Implantação:** Asset Bundle com `dev` (prefixo `dev_`) e `prod`, pipelines adotados por `bind`, 3 jobs com retries, e-mail de falha e `ops.run_log`; `ciclo_batch` verde em `dev` e em `prod`, com as contagens inalteradas.
+- **CI/CD:** 4 verificações em todo PR e deploy manual no `dev`.
+- **Registro:** ADRs 0022 a 0027 e README de reprodução.
+- **Achados que viraram correção:** a validação da silver e a da gold não descontavam a exclusão da 6.4; a da gold quebrava com poucos dados (divisão por zero e nulos); o `bind` do dashboard recriaria o dashboard.
+
+Pendências e limites estão na seção "Pendências herdadas". A Fase 8 (performance e revisão final) herda: o `clean_events` com `try_to_timestamp`, a adoção do dashboard no bundle, o alerta SQL e o teste real dos perfis.

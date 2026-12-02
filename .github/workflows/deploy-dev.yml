@@ -1,0 +1,43 @@
+# Implantação manual no ambiente dev (ADR 0025). Nunca automática e nunca em prod. Só valida e implanta:
+# não executa nenhum job (execução gasta a cota do Free Edition e é decisão de quem implanta).
+name: Deploy dev (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: bundle deploy -t dev
+    runs-on: ubuntu-latest
+    # Só da branch principal, para não implantar código sem revisão.
+    if: github.ref == 'refs/heads/main'
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Conferir credenciais
+        # Falha com mensagem clara se um secret estiver ausente ou vazio (sem imprimir valor nenhum).
+        run: |
+          faltando=0
+          for nome in DATABRICKS_HOST DATABRICKS_TOKEN; do
+            if [ -z "${!nome}" ]; then
+              echo "::error::O secret $nome está ausente ou vazio (Settings > Secrets and variables > Actions)."
+              faltando=1
+            fi
+          done
+          case "$DATABRICKS_HOST" in
+            https://*) ;;
+            *) echo "::error::DATABRICKS_HOST deve começar com https://"; faltando=1 ;;
+          esac
+          exit $faltando
+      - run: databricks bundle validate -t dev
+      - run: databricks bundle deploy -t dev

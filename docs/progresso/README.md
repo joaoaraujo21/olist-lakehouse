@@ -2,7 +2,7 @@
 
 Índice do diário de bordo. Cada fase tem seu próprio arquivo com o que foi feito, as decisões e as pendências; este arquivo guarda só o que vale para o projeto todo.
 
-**Última atualização:** 2026-11-28 · **Fase atual:** Fase 7 — Testes, CI/CD e orquestração (Fase 6 concluída; o PR da etapa 6.5 aguarda merge)
+**Última atualização:** 2026-12-02 · **Fase atual:** Fase 8 — Performance e revisão final (Fase 7 concluída; o PR da etapa 7.6 aguarda o primeiro CI)
 
 ## Fases
 
@@ -15,8 +15,8 @@
 | 4 — Gold e Métricas | ✅ concluída em 2026-11-16 | [fase-4-gold-metricas.md](fase-4-gold-metricas.md) |
 | 5 — Streaming | ✅ concluída em 2026-11-18 | [fase-5-streaming.md](fase-5-streaming.md) |
 | 6 — Governança e LGPD | ✅ concluída em 2026-11-28 | [fase-6-governanca-lgpd.md](fase-6-governanca-lgpd.md) |
-| 7 — Testes, CI/CD e orquestração | 🟡 em andamento | [fase-7-testes-cicd-orquestracao.md](fase-7-testes-cicd-orquestracao.md) |
-| 8 — Performance e revisão final | — | |
+| 7 — Testes, CI/CD e orquestração | ✅ concluída em 2026-12-02 | [fase-7-testes-cicd-orquestracao.md](fase-7-testes-cicd-orquestracao.md) |
+| 8 — Performance e revisão final | 🟡 a iniciar | [fase-8-performance.md](fase-8-performance.md) |
 | 9 — ML (opcional) | — | |
 
 Ao concluir uma fase: marcar ✅ aqui, fechar o arquivo da fase (seção "Encerramento") e criar o arquivo da fase seguinte.
