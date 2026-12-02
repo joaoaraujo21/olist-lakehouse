@@ -23,19 +23,22 @@ Unity Catalog: catálogo `olist` com os schemas `landing`, `bronze`, `silver`, `
 
 | Pasta | Conteúdo |
 |---|---|
-| `setup/` | Criação da estrutura e carga do dataset original (`00_setup_olist`); reset da simulação (`99_reset_simulacao`) |
+| `setup/` | Criação da estrutura e carga do dataset original (`00_setup_olist`); schemas e volumes de um ambiente com prefixo (`01_setup_ambiente`); reset da simulação (`99_reset_simulacao`) |
 | `src/simulador/` | Simulador que reencena os pedidos e injeta falhas controladas, com gabarito em `ops.simulator_chaos_log`; modo `batch` (dias inteiros) e modo `stream` (fatias de horas) |
 | `src/bronze/` | Ingestão incremental com Auto Loader (10 tabelas, bruto + metadados); caminho rápido com só as entidades do monitor |
 | `src/silver/` | Pipeline declarativo da silver: tipagem, deduplicação, AUTO CDC (SCD1) e quarentena, e histórico de cadastro (SCD2) |
 | `src/gold/` | Modelo dimensional (materialized views), agregados e Metric Views dos KPIs oficiais |
 | `src/streaming/` | Monitor ao vivo: `gold_orders_live` (Structured Streaming, `foreachBatch` + `MERGE` idempotente) e a lista de pedidos em risco de atraso |
+| `src/ops/` | Registro de execução dos jobs: `ops.run_log`, uma linha por execução (`MERGE` por `run_id`) |
 | `src/quality/` | Resultados de qualidade, validação independente da silver, da gold e do monitor ao vivo, e documentação (comentários e tags) |
 | `src/governanca/` | Governança e LGPD (Fase 6): grupos e grants por camada, classificação e máscaras de coluna, filtro de linha regional, exclusão de cliente ponta a ponta e auditoria com validação consolidada; todos com modo `simulacao` e `executar` |
 | `src/olist_lakehouse/` | Pacote Python com as funções puras (DataFrame → DataFrame) da silver (`silver_quality`) e do monitor ao vivo (`streaming_live`), importado pelos notebooks e testado sem cluster |
 | `tests/` | Testes `pytest` + `chispa` do pacote, sobre PySpark local |
-| `databricks.yml` e `resources/*.yml` | Asset Bundle: pipelines da silver e da gold e o dashboard como código, com os ambientes `dev` e `prod` (o dashboard só em `prod`) |
+| `databricks.yml` e `resources/*.yml` | Asset Bundle: pipelines da silver e da gold e os jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente` (este só em `prod`), com os ambientes `dev` e `prod` |
+| `.github/workflows/` | Integração contínua (`ci.yml`) e implantação manual no `dev` (`deploy-dev.yml`) |
+| `scripts/` | Verificação de que nenhum notebook tem *outputs* gravados (usada no CI) |
 | `docker/` | Imagem para rodar os testes sem instalar Java |
-| `resources/` | Definições versionadas do AI/BI Dashboard (`.lvdash.json`) e do espaço do Genie (`.geniespace.json`) |
+| `resources/` | Os arquivos do bundle (`pipelines.yml`, `jobs.yml`) e as definições versionadas do AI/BI Dashboard (`.lvdash.json`) e do espaço do Genie, que ficam fora do bundle ([ADR 0027](docs/adr/0027-ci-e-dashboard-fora-do-bundle.md)) |
 | `docs/adr/` | Registros de decisões de arquitetura (ADRs) |
 | `docs/design/` | Desenho técnico de cada fase |
 | `docs/progresso/` | Diário de bordo: o que foi feito, decisões e pendências por fase |
@@ -56,6 +59,16 @@ Ambiente: Databricks Free Edition (compute serverless).
 8. Streaming (Fase 5): execute o simulador com `modo = stream` (uma fatia de horas por vez, ou várias com `fatias_por_execucao`), a bronze com `entidades = order_status_events,orders` e `src/streaming/01_gold_orders_live` (`teste_leitura = nao`) para atualizar `gold_orders_live` e a view `vw_pedidos_em_risco`; `src/quality/06_validacao_live` valida o monitor e `07_documentacao_live` aplica comentários e tags. Os testes do monitor rodam no próprio notebook (`teste_leitura`).
 
 9. Governança (Fase 6, nesta ordem, cada um primeiro em `simulacao`): `src/governanca/01_perfis_e_grants` (os grupos de conta precisam existir), `02_classificacao_e_mascaras`, `03_filtro_de_linha_regional` e `05_auditoria_e_validacao_consolidada`. O `04_exclusao_de_cliente` roda só sob demanda, para um titular.
+
+### Reprodução por código (Fase 7)
+
+Os passos acima são o caminho manual, pela interface. O mesmo resultado sai do bundle, com os jobs:
+
+1. Faça o passo 1 e o passo 2 (o dataset original precisa estar no volume `landing.olist_source`).
+2. Com a CLI do Databricks autenticada num perfil, implante o ambiente de teste: `databricks bundle deploy -t dev --profile <perfil>`.
+3. Execute `setup/01_setup_ambiente` com `catalogo = olist` e `prefixo = dev_`, e o simulador em modo `batch` com `prefixo = dev_` (poucos dias bastam para provar o mecanismo).
+4. Execute o job `ciclo_batch` do `dev` (bronze, silver, gold, Metric Views e validações). O `ciclo_stream` do `dev` exige a simulação em lote até 2028-08-21, então só se aplica ao `prod`.
+5. O `prod` usa os mesmos arquivos: adote os pipelines existentes com `databricks bundle deployment bind` (só se eles já existirem) e implante com `-t prod`. Governança e auditoria rodam só em `prod`.
 
 O passo a passo de cada fase e as decisões estão em `docs/progresso/` e `docs/adr/`.
 
@@ -78,7 +91,7 @@ docker build -f docker/test.Dockerfile -t olist-tests .
 docker run --rm -v "$PWD/src:/app/src" -v "$PWD/tests:/app/tests" olist-tests
 ```
 
-Os hooks só atuam em commits feitos num clone local; commits pela interface do Databricks não passam por eles (a integração contínua da etapa 7.6 cobre isso).
+Os hooks só atuam em commits feitos num clone local; commits pela interface do Databricks não passam por eles. A integração contínua cobre esse caminho (seção abaixo).
 
 ## Implantação (Asset Bundle)
 
@@ -90,7 +103,20 @@ databricks bundle plan -t dev --profile <perfil>
 databricks bundle deploy -t dev --profile <perfil>
 ```
 
-Os notebooks dos pipelines leem o catálogo e o prefixo da configuração do pipeline (`olist.catalogo` e `olist.prefixo`). Os demais notebooks ainda usam os nomes fixos; eles são parametrizados junto com os jobs (etapa 7.5). O `prod` adota os pipelines existentes com `databricks bundle deployment bind` (só com autorização).
+Os notebooks recebem o catálogo e o prefixo por parâmetro (widgets `catalogo` e `prefixo` nos jobs; configuração `olist.catalogo` e `olist.prefixo` nos pipelines). Os jobs ([ADR 0024](docs/adr/0024-orquestracao-por-jobs-e-registro-de-execucao.md) e [ADR 0026](docs/adr/0026-parametrizacao-dos-jobs-e-escopo-da-governanca-por-ambiente.md)): `ciclo_batch` e `ciclo_stream` (agenda pausada, sob demanda) e `exclusao_cliente` (só `prod`, sob demanda). Todos têm e-mail de falha, *timeout* e registro em `ops.run_log`. O `prod` adota os pipelines existentes com `databricks bundle deployment bind` (só com autorização). O dashboard de métricas fica fora do bundle ([ADR 0027](docs/adr/0027-ci-e-dashboard-fora-do-bundle.md)).
+
+## Integração contínua
+
+O workflow `.github/workflows/ci.yml` roda em todo PR e em push na `main` ([ADR 0025](docs/adr/0025-ci-no-github-actions-e-qualidade-local.md)):
+
+| Job | O que verifica |
+|---|---|
+| `lint` | `ruff check` em todo o repositório e `ruff format --check` no pacote, nos testes e nos scripts |
+| `notebooks-limpos` | nenhum notebook com *outputs* gravados |
+| `testes` | `pytest` com PySpark local (Java 17), sem cluster |
+| `bundle-validate` | `databricks bundle validate` nos ambientes `dev` e `prod` |
+
+O `bundle-validate` usa os *secrets* `DATABRICKS_HOST` e `DATABRICKS_TOKEN` do repositório (token dedicado, de validade curta) e não roda em PR de fork. A implantação no `dev` é manual: aba *Actions*, workflow **Deploy dev (manual)**, e só a partir da `main`. Nada é implantado em `prod` pelo CI.
 
 ## Roadmap
 
@@ -101,7 +127,7 @@ Os notebooks dos pipelines leem o catálogo e o prefixo da configuração do pip
 - [x] Fase 4 — Gold, métricas e dashboard
 - [x] Fase 5 — Streaming e monitor de atrasos
 - [x] Fase 6 — Governança e LGPD
-- [ ] Fase 7 — Testes, CI/CD e orquestração
+- [x] Fase 7 — Testes, CI/CD e orquestração
 - [ ] Fase 8 — Performance
 
 ## Dados e licença

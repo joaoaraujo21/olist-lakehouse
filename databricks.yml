@@ -1,5 +1,5 @@
 # Asset Bundle do Olist Lakehouse (ADR 0023). O endereço do workspace NÃO fica aqui: o repositório é público.
-# Local: databricks bundle validate -t dev --profile <perfil>. No CI: variáveis DATABRICKS_HOST e DATABRICKS_TOKEN.
+# Local: databricks bundle validate -t dev --profile <perfil>. No CI: secrets DATABRICKS_HOST e DATABRICKS_TOKEN (.github/workflows/ci.yml).
 bundle:
   name: olist_lakehouse
 
@@ -24,13 +24,6 @@ variables:
   ambiente:
     description: Nome do ambiente (prod ou dev). Os jobs usam para decidir o que roda só em prod (governança).
     default: prod
-  warehouse:
-    description: Nome do SQL warehouse usado pelo dashboard.
-    default: Serverless Starter Warehouse
-  warehouse_id:
-    description: Id do SQL warehouse do dashboard (procurado pelo nome).
-    lookup:
-      warehouse: ${var.warehouse}
 
 targets:
   # Ambiente de teste: nasce do repositório, com schemas dev_bronze, dev_silver, etc. no mesmo catálogo.
@@ -50,15 +43,9 @@ targets:
     permissions:
       - user_name: ${workspace.current_user.userName}
         level: CAN_MANAGE
-    # O dashboard só existe em prod: as consultas dele usam olist.gold.<tabela> (nome qualificado) e o
-    # arquivo é o mesmo que o Git folder mostra como dashboard; um dev isolado exigiria mudar as consultas.
+    # O dashboard de métricas NÃO é recurso do bundle: adotá-lo com `bind` faz o plano "recriar" (o arquivo do
+    # bundle não é o dashboard publicado) e apagaria o atual. Ele segue gerenciado pelo workspace (diário 7.5).
     resources:
-      dashboards:
-        metricas:
-          display_name: Olist Lakehouse - Métricas Oficiais
-          file_path: ./resources/olist_metricas.lvdash.json
-          warehouse_id: ${var.warehouse_id}
-
       jobs:
         # Exclusão de cliente (LGPD, etapa 6.4): só em prod, só sob demanda, nunca agendada. Começa em
         # simulacao (não altera nada); para executar, passe modo=executar e a confirmação "APAGAR AAAA-MM-DD".

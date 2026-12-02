@@ -15,7 +15,7 @@ O ciclo diário é manual, os grants da gold se perdem se ninguém rodar o noteb
 2. Retries com intervalo, *timeout* por tarefa, dependências explícitas e e-mail em falha; as tarefas de pipeline rodam em série.
 3. Agendamentos criados **pausados**, por causa da cota diária de serverless.
 4. **`ops.run_log`:** uma tarefa final grava `run_id`, ambiente, status, duração e o resultado das validações. Alerta SQL sobre `REPROVADA > 0` se o Free Edition permitir; senão, limite registrado.
-5. O bundle inclui pipelines, jobs, o dashboard e os notebooks; ficam de fora o espaço do Genie (sem recurso no bundle) e as Metric Views (criadas por notebook, como tarefa idempotente).
+5. O bundle inclui pipelines, jobs e os notebooks (o dashboard saiu do bundle: [ADR 0027](0027-ci-e-dashboard-fora-do-bundle.md)); ficam de fora o espaço do Genie (sem recurso no bundle) e as Metric Views (criadas por notebook, como tarefa idempotente).
 
 ## Alternativas consideradas
 

@@ -24,7 +24,7 @@ test = [
 default-groups = ["dev", "test"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "scripts"]
 testpaths = ["tests"]
 
 [tool.ruff]
