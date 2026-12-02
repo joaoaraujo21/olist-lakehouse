@@ -130,6 +130,7 @@ Decisões D1 a D4 aprovadas na opção recomendada; registro no [ADR 0027](../ad
 - **Bundle:** o dashboard saiu do target `prod` e as variáveis `warehouse` e `warehouse_id` foram removidas (ADR 0027).
 - **README:** estrutura atualizada (`.github/`, `scripts/`, `src/ops/`, jobs), seção de reprodução por código, seção de integração contínua e Fase 7 marcada no roadmap.
 - **Verificado localmente:** `ruff check` limpo, `ruff format --check` limpo, **25 testes** passando (22 do pacote e 3 do script), `bundle validate` OK em `dev` e `prod` com o perfil da CLI e os dois workflows lidos como YAML válido.
+- **Primeira execução do CI (PR #25):** `lint`, `notebooks-limpos` e `testes` passaram; `bundle-validate` falhou na autenticação ("cannot configure default credentials"), reproduzido localmente sem credenciais, e o mesmo bundle valida OK em `dev` e `prod` quando o host e o token chegam por variável de ambiente. Causa: os *secrets* ainda não existiam ou estavam vazios. Correção: os dois workflows ganharam um passo "Conferir credenciais" que falha com mensagem clara (secret ausente ou host sem `https://`), sem imprimir valores.
 - **Limites:** o CI só se prova no GitHub, no PR da 7.6; o `bundle-validate` depende dos *secrets* `DATABRICKS_HOST` e `DATABRICKS_TOKEN` (token dedicado, 30 dias, criado pelo João; roteiro local) e, sem eles, o job falha por falta de credencial. As ações usam tags de versão (`@v4`, `@v5`) e o `databricks/setup-cli@main`; fixar por *hash* é um endurecimento possível.
 
 ## Encerramento
