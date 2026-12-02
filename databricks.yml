@@ -21,6 +21,9 @@ variables:
   prefixo:
     description: Prefixo dos schemas (bronze, silver, gold, quality, ops). Vazio em prod; dev_ em dev.
     default: ""
+  ambiente:
+    description: Nome do ambiente (prod ou dev). Os jobs usam para decidir o que roda só em prod (governança).
+    default: prod
   warehouse:
     description: Nome do SQL warehouse usado pelo dashboard.
     default: Serverless Starter Warehouse
@@ -36,6 +39,7 @@ targets:
     default: true
     variables:
       prefixo: dev_
+      ambiente: dev
 
   # Produção: os pipelines atuais (olist.silver e olist.gold) são adotados com `bundle deployment bind`,
   # sem recriar (ADR 0023). Só com autorização explícita.
@@ -54,3 +58,30 @@ targets:
           display_name: Olist Lakehouse - Métricas Oficiais
           file_path: ./resources/olist_metricas.lvdash.json
           warehouse_id: ${var.warehouse_id}
+
+      jobs:
+        # Exclusão de cliente (LGPD, etapa 6.4): só em prod, só sob demanda, nunca agendada. Começa em
+        # simulacao (não altera nada); para executar, passe modo=executar e a confirmação "APAGAR AAAA-MM-DD".
+        # Atenção: os parâmetros de uma execução ficam no histórico do job; o customer_unique_id é dado pessoal.
+        exclusao_cliente:
+          name: olist.exclusao_cliente
+          description: >-
+            Exclusão de cliente ponta a ponta (bronze, silver, purga física, evidência em ops.exclusoes_lgpd).
+            Só sob demanda, só em prod. Modo padrão: simulacao.
+          max_concurrent_runs: 1
+          timeout_seconds: 10800
+          email_notifications:
+            on_failure:
+              - ${workspace.current_user.userName}
+          parameters:
+            - name: modo
+              default: simulacao
+            - name: customer_unique_id
+              default: ""
+            - name: confirmacao
+              default: ""
+          tasks:
+            - task_key: exclusao
+              notebook_task:
+                notebook_path: ./src/governanca/04_exclusao_de_cliente.ipynb
+              timeout_seconds: 9000
