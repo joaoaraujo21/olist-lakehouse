@@ -1,0 +1,191 @@
+# Jobs do Olist Lakehouse (ADR 0024). Parâmetros de job (catalogo, prefixo, ambiente) chegam aos notebooks
+# como widgets de mesmo nome. Agendamento sempre PAUSADO (cota do serverless). O job exclusao_cliente é só do
+# target prod e fica em databricks.yml.
+resources:
+  jobs:
+    ciclo_batch:
+      name: olist.ciclo_batch
+      description: >-
+        Ciclo diário: bronze, pipeline silver, pipeline gold, Metric Views, grants da gold, validações,
+        auditoria de governança e registro em ops.run_log. Grants e auditoria só rodam em prod.
+      max_concurrent_runs: 1
+      timeout_seconds: 10800
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      parameters:
+        - name: catalogo
+          default: ${var.catalog}
+        - name: prefixo
+          default: ${var.prefixo}
+        - name: ambiente
+          default: ${var.ambiente}
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: America/Sao_Paulo
+        pause_status: PAUSED
+      tasks:
+        - task_key: bronze
+          notebook_task:
+            notebook_path: ../src/bronze/01_bronze_ingestao.ipynb
+            base_parameters:
+              run_id: "{{job.run_id}}"
+          max_retries: 1
+          min_retry_interval_millis: 120000
+          timeout_seconds: 3600
+
+        # As duas tarefas de pipeline rodam em série e sem retry: uma retentativa da silver bloqueia a gold (lição da 6.4).
+        - task_key: silver
+          depends_on:
+            - task_key: bronze
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.silver.id}
+          timeout_seconds: 5400
+
+        - task_key: gold
+          depends_on:
+            - task_key: silver
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.gold.id}
+          timeout_seconds: 5400
+
+        - task_key: metric_views
+          depends_on:
+            - task_key: gold
+          notebook_task:
+            notebook_path: ../src/gold/02_metric_views.ipynb
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          timeout_seconds: 1800
+
+        # Governança (grupos, grants, máscaras) é do catálogo inteiro: só roda em prod.
+        - task_key: so_prod
+          condition_task:
+            op: EQUAL_TO
+            left: "{{job.parameters.ambiente}}"
+            right: prod
+
+        - task_key: perfis_e_grants
+          depends_on:
+            - task_key: metric_views
+            - task_key: so_prod
+              outcome: "true"
+          notebook_task:
+            notebook_path: ../src/governanca/01_perfis_e_grants.ipynb
+            base_parameters:
+              modo: executar
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          timeout_seconds: 1800
+
+        - task_key: validacao_silver
+          depends_on:
+            - task_key: metric_views
+          notebook_task:
+            notebook_path: ../src/quality/02_validacao_silver.ipynb
+          timeout_seconds: 3600
+
+        - task_key: validacao_gold
+          depends_on:
+            - task_key: metric_views
+          notebook_task:
+            notebook_path: ../src/quality/04_validacao_gold.ipynb
+          timeout_seconds: 3600
+
+        - task_key: auditoria_consolidada
+          depends_on:
+            - task_key: perfis_e_grants
+            - task_key: validacao_silver
+            - task_key: validacao_gold
+          notebook_task:
+            notebook_path: ../src/governanca/05_auditoria_e_validacao_consolidada.ipynb
+            base_parameters:
+              modo: executar
+          timeout_seconds: 3600
+
+        - task_key: run_log
+          run_if: ALL_DONE
+          depends_on:
+            - task_key: validacao_silver
+            - task_key: validacao_gold
+            - task_key: auditoria_consolidada
+          notebook_task:
+            notebook_path: ../src/ops/01_run_log.ipynb
+            base_parameters:
+              job: ciclo_batch
+              job_run_id: "{{job.run_id}}"
+              validacoes: validacao_resultados,validacao_gold,validacao_governanca
+          timeout_seconds: 900
+
+    ciclo_stream:
+      name: olist.ciclo_stream
+      description: >-
+        Ciclo do stream: simulador em fatias de 6 h, bronze só de order_status_events e orders, leitura em
+        streaming para gold_orders_live, validação do live e registro em ops.run_log. Só sob demanda.
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      parameters:
+        - name: catalogo
+          default: ${var.catalog}
+        - name: prefixo
+          default: ${var.prefixo}
+        - name: ambiente
+          default: ${var.ambiente}
+        - name: fatias
+          default: "1"
+      tasks:
+        # Sem retry: o simulador grava na landing e uma segunda tentativa duplicaria a fatia.
+        - task_key: simulador_stream
+          notebook_task:
+            notebook_path: ../src/simulador/01_simulador_base.ipynb
+            base_parameters:
+              modo: stream
+              horas_por_fatia: "6"
+              fatias_por_execucao: "{{job.parameters.fatias}}"
+              run_id: "{{job.run_id}}"
+          timeout_seconds: 3600
+
+        - task_key: bronze_seletiva
+          depends_on:
+            - task_key: simulador_stream
+          notebook_task:
+            notebook_path: ../src/bronze/01_bronze_ingestao.ipynb
+            base_parameters:
+              entidades: order_status_events,orders
+              run_id: "{{job.run_id}}"
+          max_retries: 1
+          min_retry_interval_millis: 120000
+          timeout_seconds: 3600
+
+        - task_key: gold_orders_live
+          depends_on:
+            - task_key: bronze_seletiva
+          notebook_task:
+            notebook_path: ../src/streaming/01_gold_orders_live.ipynb
+            base_parameters:
+              run_id: "{{job.run_id}}"
+          max_retries: 1
+          min_retry_interval_millis: 120000
+          timeout_seconds: 3600
+
+        - task_key: validacao_live
+          depends_on:
+            - task_key: gold_orders_live
+          notebook_task:
+            notebook_path: ../src/quality/06_validacao_live.ipynb
+          timeout_seconds: 1800
+
+        - task_key: run_log
+          run_if: ALL_DONE
+          depends_on:
+            - task_key: validacao_live
+          notebook_task:
+            notebook_path: ../src/ops/01_run_log.ipynb
+            base_parameters:
+              job: ciclo_stream
+              job_run_id: "{{job.run_id}}"
+              validacoes: validacao_live
+          timeout_seconds: 900
