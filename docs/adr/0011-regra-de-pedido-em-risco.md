@@ -26,7 +26,7 @@ A regra vale **só para pedidos abertos** (nem `delivered`, nem `canceled`, nem 
 
 1. **Incluir já o lead time mínimo.** Mais preciso, mas exige estudo de distribuição por rota e atrasa a fase; entra depois se o João pedir.
 2. **N maior (3 ou 5 dias).** Lista maior e menos acionável para a Logística.
-3. **Modelo estatístico de previsão de atraso.** É escopo da Fase 9 (ML, opcional).
+3. **Modelo estatístico de previsão de atraso.** Fora do escopo do projeto (a fase opcional de ML foi descartada).
 
 ## Consequências
 

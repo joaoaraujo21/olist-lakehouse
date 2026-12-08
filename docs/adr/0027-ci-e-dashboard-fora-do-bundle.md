@@ -31,4 +31,4 @@ Ao adotar o dashboard existente com `bundle deployment bind`, o plano do bundle 
 - (+) Todo PR é verificado, inclusive os feitos pela interface do Databricks; o bundle não ameaça mais o dashboard.
 - (−) O dashboard e o espaço do Genie não são reproduzíveis só pelo bundle: são recriados a partir de `resources/`.
 - (−) O token de CI é uma credencial real: renovar a cada 30 dias ou revogar ao fim do uso.
-- (−) O CI só prova que funciona quando o GitHub executa; falhas de ambiente aparecem no primeiro PR.
+- (−) O CI só prova que funciona quando o GitHub executa; na primeira execução, a falta dos *secrets* fez o `bundle-validate` falhar, o que motivou o passo "Conferir credenciais" (mensagem clara quando um secret falta).
