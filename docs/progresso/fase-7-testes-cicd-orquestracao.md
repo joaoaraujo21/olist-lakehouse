@@ -1,7 +1,7 @@
 # Fase 7 — Testes, CI/CD e orquestração
 
 - **Período:** iniciada em 2026-11-28
-- **Status:** ✅ concluída em 2026-12-02 — 7.1 a 7.6 entregues; o primeiro PR da 7.6 é a prova do CI no GitHub (ver "Limites" da 7.6)
+- **Status:** ✅ concluída em 2026-12-02 — 7.1 a 7.6 entregues e mergeadas (PRs #20 a #25); CI verde no PR e na `main`
 
 ## Objetivo
 
@@ -25,12 +25,12 @@ Desenho completo em [docs/design/fase-7-testes-cicd-orquestracao.md](../design/f
 
 | Etapa | Entrega | Branch | Status |
 |---|---|---|---|
-| 7.1 | Desenho técnico e decisões T1 a T8 | `fase-7.1/desenho-engenharia` | ✅ aprovada (ADRs 0022 a 0025; aguarda commit e PR) |
-| 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout` | `fase-7.2/qualidade-local` | 🟡 pronta, aguardando commit e PR |
+| 7.1 | Desenho técnico e decisões T1 a T8 | `fase-7.1/desenho-engenharia` | ✅ mergeada (PR #20; ADRs 0022 a 0025) |
+| 7.2 | `pyproject.toml` (uv), `ruff`, `pre-commit` com `nbstripout` | `fase-7.2/qualidade-local` | ✅ mergeada (PR #21) |
 | 7.3 | Pacote `olist_lakehouse` com as funções puras e testes `pytest` + `chispa` | `fase-7.3/pacote-e-testes` | ✅ mergeada (PR #22) |
-| 7.4 | `databricks.yml`, targets `dev` e `prod`, parametrização dos pipelines e `bind` | `fase-7.4/asset-bundle` | 🟡 pronta, aguardando commit e PR (deploy e `bind` pendentes de autorização) |
+| 7.4 | `databricks.yml`, targets `dev` e `prod`, parametrização dos pipelines e `bind` | `fase-7.4/asset-bundle` | ✅ mergeada (PR #23; `bind` dos pipelines feito na 7.5) |
 | 7.5 | Jobs `ciclo_batch`, `ciclo_stream` e `exclusao_cliente`, alertas e `ops.run_log` | `fase-7.5/jobs` | ✅ mergeada (PR #24); alerta SQL não criado |
-| 7.6 | GitHub Actions, README de reprodução e encerramento | `fase-7.6/ci-e-encerramento` | ✅ pronta, aguardando commit, PR e o primeiro CI (ADR 0027) |
+| 7.6 | GitHub Actions, README de reprodução e encerramento | `fase-7.6/ci-e-encerramento` | ✅ mergeada (PR #25; ADR 0027); CI verde |
 
 ## O que foi feito
 
@@ -131,7 +131,7 @@ Decisões D1 a D4 aprovadas na opção recomendada; registro no [ADR 0027](../ad
 - **README:** estrutura atualizada (`.github/`, `scripts/`, `src/ops/`, jobs), seção de reprodução por código, seção de integração contínua e Fase 7 marcada no roadmap.
 - **Verificado localmente:** `ruff check` limpo, `ruff format --check` limpo, **25 testes** passando (22 do pacote e 3 do script), `bundle validate` OK em `dev` e `prod` com o perfil da CLI e os dois workflows lidos como YAML válido.
 - **Primeira execução do CI (PR #25):** `lint`, `notebooks-limpos` e `testes` passaram; `bundle-validate` falhou na autenticação ("cannot configure default credentials"), reproduzido localmente sem credenciais, e o mesmo bundle valida OK em `dev` e `prod` quando o host e o token chegam por variável de ambiente. Causa: os *secrets* ainda não existiam ou estavam vazios. Correção: os dois workflows ganharam um passo "Conferir credenciais" que falha com mensagem clara (secret ausente ou host sem `https://`), sem imprimir valores.
-- **Limites:** o CI só se prova no GitHub, no PR da 7.6; o `bundle-validate` depende dos *secrets* `DATABRICKS_HOST` e `DATABRICKS_TOKEN` (token dedicado, 30 dias, criado pelo João; roteiro local) e, sem eles, o job falha por falta de credencial. As ações usam tags de versão (`@v4`, `@v5`) e o `databricks/setup-cli@main`; fixar por *hash* é um endurecimento possível.
+- **Resultado do CI:** a primeira execução (PR #25) falhou só no `bundle-validate` por falta dos *secrets*; depois de criados e do passo "Conferir credenciais", os 4 jobs passaram no PR e no push na `main`. O `bundle-validate` depende de `DATABRICKS_HOST` e `DATABRICKS_TOKEN` (token dedicado, 30 dias, a renovar ou revogar). As ações usam tags de versão (`@v4`, `@v5`) e o `databricks/setup-cli@main`; fixar por *hash* é um endurecimento possível.
 
 ## Encerramento
 

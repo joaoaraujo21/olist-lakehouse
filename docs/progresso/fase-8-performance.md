@@ -1,7 +1,7 @@
 # Fase 8 — Performance e revisão final
 
-- **Período:** a iniciar
-- **Status:** 🟡 a iniciar — falta o contexto de negócio e o desenho técnico (8.1)
+- **Período:** iniciada em 2026-12-02
+- **Status:** 🟡 em andamento — 8.1 aprovada (P1 a P8); 8.2 em execução
 
 ## Objetivo
 
@@ -16,12 +16,53 @@
 - **Alerta SQL** sobre `REPROVADA > 0`: a CLI exige consulta salva; reavaliar (7.5).
 - **Teste real dos perfis** `olist_gestor` e `olist_analista` com usuário de verdade (Fase 6).
 - **Agenda dos jobs:** hoje pausada por cota; medir o custo de cada ciclo antes de ligar.
-- **Decisões em aberto do projeto:** janela da lista de pedidos em risco, emissão dos 52 dias restantes do stream e a fase opcional de ML.
+- **Decisões em aberto do projeto:** janela da lista de pedidos em risco, emissão dos 52 dias restantes do stream.
 
 ## Etapas
 
-A definir no desenho (8.1).
+Desenho completo em [docs/design/fase-8-performance.md](../design/fase-8-performance.md).
+
+| Etapa | Entrega | Branch | Status |
+|---|---|---|---|
+| 8.1 | Desenho, levantamento e decisões P1 a P8 | `fase-8.1/desenho-performance` | ✅ aprovada em 2026-12-02 |
+| 8.2 | Linha de base e `ops.perf_medicoes` | `fase-8.2/linha-de-base` | ✅ pronta; aguarda commit e PR |
+| 8.3 | Validações e auditoria | `fase-8.3/validacoes-e-auditoria` | a iniciar |
+| 8.4 | Pipelines e bronze | `fase-8.4/pipelines-e-bronze` | a iniciar |
+| 8.5 | Layout das tabelas | `fase-8.5/layout-das-tabelas` | a iniciar |
+| 8.6 | Agenda, pendências, README final, diagrama, relatório e encerramento | `fase-8.6/revisao-final` | a iniciar |
 
 ## O que foi feito
 
-Nada ainda.
+### 8.1 — Desenho (2026-12-02)
+
+Levantamento somente de leitura do ambiente:
+
+- **Dados pequenos:** as 10 tabelas da bronze somam cerca de 41 MB (a maior, `geolocation`, tem 12 MB); nenhuma tabela usa *liquid clustering* ou particionamento.
+- **Arquivos pequenos:** só três tabelas fragmentadas (`bronze.sellers` com 26 arquivos para 0,2 MB, `ops.simulator_chaos_log` com 29 e `bronze.order_status_events` com 8).
+- **Ciclo `ciclo_batch` em produção:** 1.109 s (cerca de 18 min). Maiores tarefas: `validacao_silver` 353 s (177 s de preparo), `auditoria_consolidada` 289 s, `bronze` 267 s sem dado novo e `validacao_gold` 122 s; os dois pipelines levam cerca de 82 s cada.
+- **Materialized views da gold:** dimensões e a maioria dos agregados incrementais; `fact_orders` sem técnica incremental nas atualizações observadas.
+- **Conclusão:** o custo vem de tempo fixo e de consultas repetidas, não do volume. A maior alavanca provável é refatorar validações e auditoria.
+
+Resultado: documento de desenho com 8 decisões (P1 a P8), todas aprovadas como recomendadas em 2026-12-02.
+
+### 8.2 — Linha de base e `ops.perf_medicoes` (2026-12-02)
+
+- **Notebook `src/ops/02_perf_medicoes`:** lê pelo SDK as últimas execuções concluídas de um job e grava uma linha por tarefa (mais a linha `__job__` do ciclo) em `ops.perf_medicoes`, com `MERGE` por `(run_id, task_key)`, rótulo da medição, estado, início, fim, duração, preparo, execução, limpeza e tentativa. ADR 0028.
+- **Execução em prod** (rótulo `linha_de_base`): duas execuções do `ciclo_batch` concluídas; a primeira falhou (1.085 s, validação da exclusão LGPD, corrigida na 7.5) e a segunda passou (1.109 s). A linha de base válida é a segunda:
+
+| Tarefa | Duração (s) | Preparo (s) | Execução (s) |
+|---|---|---|---|
+| `__job__` (ciclo) | 1.108,8 | | |
+| `validacao_silver` | 352,7 | 177,0 | 175,0 |
+| `auditoria_consolidada` | 288,6 | 2,0 | 286,0 |
+| `bronze` | 267,2 | 11,0 | 256,0 |
+| `validacao_gold` | 122,2 | 1,0 | 121,0 |
+| `silver` | 82,7 | 0,0 | 82,0 |
+| `gold` | 81,7 | 0,0 | 81,0 |
+| `perfis_e_grants` | 26,7 | 2,0 | 24,0 |
+| `metric_views` | 18,8 | 3,0 | 15,0 |
+| `run_log` | 13,9 | 1,0 | 12,0 |
+
+- **Leitura — caminho crítico:** `bronze` → `silver` → `gold` → `metric_views` → `validacao_silver` → `auditoria_consolidada` → `run_log` (267 + 83 + 82 + 19 + 353 + 289 + 14 ≈ 1.107 s, igual ao ciclo). `validacao_gold` (122 s) e `perfis_e_grants` (27 s) rodam em paralelo com `validacao_silver` e **não** estão no caminho crítico: otimizá-las só ajuda no custo de computação, não no tempo do ciclo. A `validacao_silver` (353 s) e a `auditoria_consolidada` (289 s) sozinhas são 58% do ciclo. A tarefa de condição `so_prod` aparece com 588 s: é espera até ser liberada, não custo; fica fora da análise.
+- **Limite:** só há uma execução válida na linha de base; as medições seguintes repetem o ciclo para ter média por rótulo, respeitando a cota.
+

@@ -2,7 +2,7 @@
 
 Índice do diário de bordo. Cada fase tem seu próprio arquivo com o que foi feito, as decisões e as pendências; este arquivo guarda só o que vale para o projeto todo.
 
-**Última atualização:** 2026-12-02 · **Fase atual:** Fase 8 — Performance e revisão final (Fase 7 concluída; o PR da etapa 7.6 aguarda o primeiro CI)
+**Última atualização:** 2026-12-02 · **Fase atual:** Fase 8 — Performance e revisão final (Fase 7 concluída; PRs #20 a #25 mergeados e CI verde na `main`)
 
 ## Fases
 
@@ -16,8 +16,7 @@
 | 5 — Streaming | ✅ concluída em 2026-11-18 | [fase-5-streaming.md](fase-5-streaming.md) |
 | 6 — Governança e LGPD | ✅ concluída em 2026-11-28 | [fase-6-governanca-lgpd.md](fase-6-governanca-lgpd.md) |
 | 7 — Testes, CI/CD e orquestração | ✅ concluída em 2026-12-02 | [fase-7-testes-cicd-orquestracao.md](fase-7-testes-cicd-orquestracao.md) |
-| 8 — Performance e revisão final | 🟡 a iniciar | [fase-8-performance.md](fase-8-performance.md) |
-| 9 — ML (opcional) | — | |
+| 8 — Performance e revisão final | 🟡 em andamento (8.1 aprovada; 8.2 pronta) | [fase-8-performance.md](fase-8-performance.md) |
 
 Ao concluir uma fase: marcar ✅ aqui, fechar o arquivo da fase (seção "Encerramento") e criar o arquivo da fase seguinte.
 
@@ -40,4 +39,3 @@ Ao concluir uma fase: marcar ✅ aqui, fechar o arquivo da fase (seção "Encerr
 ## Decisões em aberto (projeto)
 
 - Janela de ação da lista de pedidos em risco (hoje a lista inclui atrasos antigos; ver dicionário v1.2) e emissão dos 52 dias restantes do stream.
-- Incluir ou não a fase opcional de ML.
