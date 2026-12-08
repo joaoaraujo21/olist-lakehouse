@@ -1,7 +1,7 @@
 # Fase 8 — Performance e revisão final
 
 - **Período:** iniciada em 2026-12-02
-- **Status:** 🟡 em andamento — 8.1 aprovada (P1 a P8); 8.2 em execução
+- **Status:** 🟡 em andamento — 8.1 e 8.2 concluídas; 8.3 pronta
 
 ## Objetivo
 
@@ -25,8 +25,8 @@ Desenho completo em [docs/design/fase-8-performance.md](../design/fase-8-perform
 | Etapa | Entrega | Branch | Status |
 |---|---|---|---|
 | 8.1 | Desenho, levantamento e decisões P1 a P8 | `fase-8.1/desenho-performance` | ✅ aprovada em 2026-12-02 |
-| 8.2 | Linha de base e `ops.perf_medicoes` | `fase-8.2/linha-de-base` | ✅ pronta; aguarda commit e PR |
-| 8.3 | Validações e auditoria | `fase-8.3/validacoes-e-auditoria` | a iniciar |
+| 8.2 | Linha de base e `ops.perf_medicoes` | `fase-8.2/linha-de-base` | ✅ concluída (PR #26) |
+| 8.3 | Validações e auditoria | `fase-8.3/validacoes-e-auditoria` | ✅ pronta; aguarda commit e PR |
 | 8.4 | Pipelines e bronze | `fase-8.4/pipelines-e-bronze` | a iniciar |
 | 8.5 | Layout das tabelas | `fase-8.5/layout-das-tabelas` | a iniciar |
 | 8.6 | Agenda, pendências, README final, diagrama, relatório e encerramento | `fase-8.6/revisao-final` | a iniciar |
@@ -65,4 +65,13 @@ Resultado: documento de desenho com 8 decisões (P1 a P8), todas aprovadas como 
 
 - **Leitura — caminho crítico:** `bronze` → `silver` → `gold` → `metric_views` → `validacao_silver` → `auditoria_consolidada` → `run_log` (267 + 83 + 82 + 19 + 353 + 289 + 14 ≈ 1.107 s, igual ao ciclo). `validacao_gold` (122 s) e `perfis_e_grants` (27 s) rodam em paralelo com `validacao_silver` e **não** estão no caminho crítico: otimizá-las só ajuda no custo de computação, não no tempo do ciclo. A `validacao_silver` (353 s) e a `auditoria_consolidada` (289 s) sozinhas são 58% do ciclo. A tarefa de condição `so_prod` aparece com 588 s: é espera até ser liberada, não custo; fica fora da análise.
 - **Limite:** só há uma execução válida na linha de base; as medições seguintes repetem o ciclo para ter média por rótulo, respeitando a cota.
+
+### 8.3 — Validações e auditoria (2026-12-07)
+
+- **Auditoria (`src/governanca/05_auditoria_e_validacao_consolidada`):** uma leitura do histórico de consultas no lugar de uma por tabela com dado pessoal, e resultado trazido uma vez. Execução da tarefa: **286 s → 70 s**.
+- **Equivalência:** consultas a dado pessoal idênticas entre o método antigo e o novo (98 linhas, 74,2 s → 5,9 s); validação consolidada com 18 linhas e 0 reprovadas.
+- **Validação da silver:** materializar a landing em Parquet **piorou** a execução (175 s → 266 s) e foi revertido. O resultado das 96 verificações foi o mesmo nos dois métodos.
+- **Achado para a 8.4:** o preparo da tarefa `validacao_silver` (135 a 346 s) é o maior custo dela e vem do desenho do job, não do código.
+- **Pendente:** os tempos acima são de execuções avulsas dos notebooks. A medida do ciclo (rótulo `8.3_depois`) depende da implantação em `prod` depois do merge.
+- Decisão em [ADR 0029](../adr/0029-auditoria-com-uma-leitura-e-validacao-sem-materializacao.md).
 
