@@ -1,7 +1,7 @@
 # Fase 8 — Performance e revisão final
 
 - **Período:** iniciada em 2026-12-02
-- **Status:** 🟡 em andamento — 8.1 e 8.2 concluídas; 8.3 pronta
+- **Status:** 🟡 em andamento — 8.1 a 8.3 concluídas; 8.4 pronta
 
 ## Objetivo
 
@@ -26,8 +26,8 @@ Desenho completo em [docs/design/fase-8-performance.md](../design/fase-8-perform
 |---|---|---|---|
 | 8.1 | Desenho, levantamento e decisões P1 a P8 | `fase-8.1/desenho-performance` | ✅ aprovada em 2026-12-02 |
 | 8.2 | Linha de base e `ops.perf_medicoes` | `fase-8.2/linha-de-base` | ✅ concluída (PR #26) |
-| 8.3 | Validações e auditoria | `fase-8.3/validacoes-e-auditoria` | ✅ pronta; aguarda commit e PR |
-| 8.4 | Pipelines e bronze | `fase-8.4/pipelines-e-bronze` | a iniciar |
+| 8.3 | Validações e auditoria | `fase-8.3/validacoes-e-auditoria` | ✅ concluída (PR #27) |
+| 8.4 | Pipelines e bronze | `fase-8.4/pipelines-e-bronze` | ✅ pronta; aguarda commit e PR |
 | 8.5 | Layout das tabelas | `fase-8.5/layout-das-tabelas` | a iniciar |
 | 8.6 | Agenda, pendências, README final, diagrama, relatório e encerramento | `fase-8.6/revisao-final` | a iniciar |
 
@@ -75,3 +75,11 @@ Resultado: documento de desenho com 8 decisões (P1 a P8), todas aprovadas como 
 - **Pendente:** os tempos acima são de execuções avulsas dos notebooks. A medida do ciclo (rótulo `8.3_depois`) depende da implantação em `prod` depois do merge.
 - Decisão em [ADR 0029](../adr/0029-auditoria-com-uma-leitura-e-validacao-sem-materializacao.md).
 
+### 8.4 — Pipelines e bronze (2026-12-08)
+
+- **Bronze:** dos 256 s de execução, 46 s eram ingestão; o resto eram células de estudo e teste. Parâmetro `conferencias` (`nao` por padrão): execução avulsa em **88 s**, 10 entidades com 0 linhas (sem arquivo novo).
+- **Preparo das tarefas:** teste com notebooks vazios confirmou que tarefas paralelas esperam um compute novo (54 e 116 s) e em série começam em 1 a 2 s. O `ciclo_batch` passou a rodar em série depois das Metric Views.
+- **Pipelines:** medidos pelo log de eventos, **sem mudança**: 61 de 80 s (silver) e 41 de 73 s (gold) são inicialização; o maior recálculo (`fact_orders`) leva 7 s.
+- **Validação:** lint e `bundle validate` (dev e prod) sem erro.
+- **Pendente:** implantar em `prod`, rodar o `ciclo_batch` e gravar a medida `8.4_depois`, que cobre as etapas 8.3 e 8.4 juntas.
+- Decisão em [ADR 0030](../adr/0030-bronze-sem-conferencias-no-job-e-validacoes-em-serie.md).
