@@ -1,7 +1,7 @@
 # Fase 8 — Performance e revisão final
 
 - **Período:** iniciada em 2026-12-02
-- **Status:** 🟡 em andamento — 8.1 a 8.4 concluídas e medidas no ciclo; próxima 8.5
+- **Status:** 🟡 em andamento — 8.1 a 8.5 concluídas; próxima 8.6
 
 ## Objetivo
 
@@ -28,7 +28,7 @@ Desenho completo em [docs/design/fase-8-performance.md](../design/fase-8-perform
 | 8.2 | Linha de base e `ops.perf_medicoes` | `fase-8.2/linha-de-base` | ✅ concluída (PR #26) |
 | 8.3 | Validações e auditoria | `fase-8.3/validacoes-e-auditoria` | ✅ concluída (PR #27) |
 | 8.4 | Pipelines e bronze | `fase-8.4/pipelines-e-bronze` | ✅ concluída (PR #28) |
-| 8.5 | Layout das tabelas | `fase-8.5/layout-das-tabelas` | a iniciar |
+| 8.5 | Layout das tabelas | `fase-8.5/layout-das-tabelas` | ✅ concluída |
 | 8.6 | Agenda, pendências, README final, diagrama, relatório e encerramento | `fase-8.6/revisao-final` | a iniciar |
 
 ## O que foi feito
@@ -115,3 +115,11 @@ Ciclo implantado da `main` e concluído sem falha (rótulo `8.4_depois`):
 - **Correção da 8.3:** o teste de materialização (266 s) foi comparado com uma execução de preparo longo. Nas mesmas condições, as execuções sem materialização levam 264 a 313 s: não houve piora, e também não há ganho demonstrado. A decisão de não materializar continua.
 - **Correção no notebook de medição:** o `limit` do `list_runs` do SDK é o tamanho da página, e o notebook lia o histórico inteiro; uma execução com *retry* repetia a chave do `MERGE` e a gravação falhava. Passou a cortar no número pedido e a incluir a tentativa na chave.
 - **Limite:** uma execução de cada lado. Diferenças de dezenas de segundos por tarefa estão dentro da variação observada.
+
+### 8.5 — Layout das tabelas (2026-12-08)
+
+- **Experimento (`src/ops/03_experimento_layout`):** três layouts em três escalas, resultados em `ops.perf_layout`. Até 20 MB não há diferença; em 5,6 milhões de linhas o *liquid clustering* lê cerca de 25 vezes menos bytes, sem mudança perceptível no tempo. As tabelas de teste são apagadas no fim.
+- **Duas medidas descartadas:** a primeira rodada filtrava um mês que não existe nos dados (o simulador desloca as datas) e as cópias quase iguais comprimiam a ponto de a escala não crescer. O notebook passou a tirar o mês dos próprios dados, variar o identificador por cópia e falhar se uma consulta não retornar linhas.
+- **`OPTIMIZE` (`src/ops/04_optimize_tabelas`):** `bronze.sellers` 26 → 1 arquivo, `bronze.order_status_events` 8 → 1, `ops.simulator_chaos_log` 29 → 1; linhas e conteúdo iguais; segunda execução sem nada a fazer.
+- **Pendente:** as validações completas depois do `OPTIMIZE` entram no ciclo da 8.6.
+- Decisão em [ADR 0031](../adr/0031-layout-das-tabelas-sem-clustering-em-prod.md).
