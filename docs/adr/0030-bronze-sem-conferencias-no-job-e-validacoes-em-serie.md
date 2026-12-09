@@ -27,7 +27,15 @@ Na linha de base, a `bronze` levava 256 s de execução sem nenhum arquivo novo,
 | Preparo de 3 tarefas (teste com notebooks vazios) | 2, 54 e 116 s | 2, 1 e 2 s |
 | Total desse teste | 197 s | 139 s |
 
-O efeito do item 2 no `ciclo_batch` real ainda não foi medido: depende da implantação em `prod`.
+No `ciclo_batch` em `prod` (uma execução de cada lado, junto com a mudança do ADR 0029):
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Ciclo (relógio) | 1.109 s | 887 s |
+| Compute (preparo + execução) | 1.249 s | 862 s |
+| Preparo somado das tarefas | 197 s | 25 s |
+
+A execução da `validacao_silver` subiu de 175 s para 264 s sem mudança de código: quando a tarefa reaproveita o compute, executa mais devagar do que quando espera um novo. Somando preparo e execução, ela ainda ficou menor (353 s → 266 s).
 
 ## Alternativas consideradas
 

@@ -38,3 +38,7 @@ Na validação da silver, a célula das contagens foi de 88 s para 159 s: gravar
 - (+) O passo mais caro da auditoria deixa de crescer com o número de tabelas com dado pessoal.
 - (−) A auditoria traz o resultado para o driver; serve enquanto a trilha e as contagens forem pequenas.
 - (−) A `validacao_silver` segue com o mesmo custo. O maior item dela é o **preparo da tarefa** (135 a 346 s em todas as execuções medidas), que não vem do código e será investigado no desenho do job (etapa 8.4).
+
+## Correção (2026-12-08)
+
+A conclusão de que a materialização **piorou** a validação da silver está errada: o teste (266 s) foi comparado com uma execução que tinha recebido um compute novo (175 s). Execuções sem materialização em condição equivalente à do teste levaram de 264 a 313 s. O correto é: sem ganho demonstrado. A decisão de não materializar continua, pela simplicidade e por não gravar cópia de dado pessoal.
