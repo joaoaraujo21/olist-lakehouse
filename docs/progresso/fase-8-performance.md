@@ -1,7 +1,7 @@
 # Fase 8 — Performance e revisão final
 
 - **Período:** iniciada em 2026-12-02
-- **Status:** 🟡 em andamento — 8.1 a 8.5 concluídas; próxima 8.6
+- **Status:** ✅ concluída em 2026-12-08
 
 ## Objetivo
 
@@ -11,12 +11,7 @@
 
 ## Pendências herdadas
 
-- **`clean_events` e ANSI:** `event_ts` fora do formato estoura no serverless; avaliar `try_to_timestamp` (Fase 7).
-- **Dashboard no bundle:** adotar o dashboard com o arquivo exportado do workspace (ADR 0027).
-- **Alerta SQL** sobre `REPROVADA > 0`: a CLI exige consulta salva; reavaliar (7.5).
-- **Teste real dos perfis** `olist_gestor` e `olist_analista` com usuário de verdade (Fase 6).
-- **Agenda dos jobs:** hoje pausada por cota; medir o custo de cada ciclo antes de ligar.
-- **Decisões em aberto do projeto:** janela da lista de pedidos em risco, emissão dos 52 dias restantes do stream.
+Todas resolvidas ou registradas como limite na 8.6 ([ADR 0032](../adr/0032-decisoes-de-encerramento.md)).
 
 ## Etapas
 
@@ -29,7 +24,7 @@ Desenho completo em [docs/design/fase-8-performance.md](../design/fase-8-perform
 | 8.3 | Validações e auditoria | `fase-8.3/validacoes-e-auditoria` | ✅ concluída (PR #27) |
 | 8.4 | Pipelines e bronze | `fase-8.4/pipelines-e-bronze` | ✅ concluída (PR #28) |
 | 8.5 | Layout das tabelas | `fase-8.5/layout-das-tabelas` | ✅ concluída |
-| 8.6 | Agenda, pendências, README final, diagrama, relatório e encerramento | `fase-8.6/revisao-final` | a iniciar |
+| 8.6 | Agenda, pendências, README final, diagrama, relatório e encerramento | `fase-8.6/revisao-final` | ✅ concluída |
 
 ## O que foi feito
 
@@ -123,3 +118,21 @@ Ciclo implantado da `main` e concluído sem falha (rótulo `8.4_depois`):
 - **`OPTIMIZE` (`src/ops/04_optimize_tabelas`):** `bronze.sellers` 26 → 1 arquivo, `bronze.order_status_events` 8 → 1, `ops.simulator_chaos_log` 29 → 1; linhas e conteúdo iguais; segunda execução sem nada a fazer.
 - **Pendente:** as validações completas depois do `OPTIMIZE` entram no ciclo da 8.6.
 - Decisão em [ADR 0031](../adr/0031-layout-das-tabelas-sem-clustering-em-prod.md).
+
+### 8.6 — Revisão final (2026-12-08)
+
+- **`clean_events`:** data ilegível passa a ser descartada em vez de derrubar o *stream*; 2 testes no lugar do que registrava o erro (26 testes no total). A bronze atual não tem nenhuma data ilegível, então nenhum resultado muda.
+- **Ciclo final** (rótulo `final`): 882 s, todas as tarefas concluídas; validação da silver 96 verificações e 0 reprovadas, da gold 121 e 0 reprovadas, governança 17 OK. Fecha a pendência do `OPTIMIZE` da 8.5.
+- **Entregas:** [relatório de performance](../performance.md), README final com diagrama em Mermaid e [ADR 0032](../adr/0032-decisoes-de-encerramento.md).
+
+## Encerramento
+
+| Definição de pronto | Situação |
+|---|---|
+| Lint | passa no repositório todo |
+| Testes nas transformações críticas | pacote com 26 testes; a lógica que vive nos notebooks é coberta pelas validações, não por testes unitários |
+| Execução repetida idempotente | ciclo repetido sem mudança nos resultados oficiais |
+| Tabelas documentadas e tagueadas | notebooks de documentação por camada |
+| ADR das decisões principais | ADRs 0001 a 0032 |
+
+**O que fica como limite:** agenda pausada, perfis sem teste com usuário real, dashboard e Genie fora do bundle, lista de risco com atrasos antigos e 52 dias de *stream* não emitidos.

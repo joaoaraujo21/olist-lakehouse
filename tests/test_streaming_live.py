@@ -2,7 +2,6 @@
 
 from datetime import date, datetime
 
-import pytest
 from chispa import assert_df_equality
 from pyspark.sql import functions as F
 
@@ -49,13 +48,22 @@ def test_clean_events_descarta_corrompidos_e_pedido_sem_id_e_tipa_as_colunas(spa
     assert_df_equality(obtido, esperado, ignore_nullable=True)
 
 
-def test_clean_events_data_invalida_derruba_o_job_no_modo_ansi(spark):
-    """Comportamento atual, registrado: com ANSI ligado (padrão do serverless), um event_ts fora do formato
-    estoura em vez de virar nulo. A bronze só entrega esse campo em texto; se isso virar um risco real,
-    a troca é `try_to_timestamp` (decisão para a Fase 8)."""
-    df = spark.createDataFrame([("o1", "approved", "2", "ontem", "i", "m", None)], SCHEMA_BRONZE)
-    with pytest.raises(Exception, match="CANNOT_PARSE_TIMESTAMP"):
-        clean_events(df).collect()
+def test_clean_events_descarta_data_ilegivel_sem_derrubar_o_lote(spark):
+    """Com ANSI ligado (padrão do serverless), `to_timestamp` estouraria; `try_to_timestamp` devolve nulo."""
+    spark.conf.set("spark.sql.ansi.enabled", "true")
+    df = spark.createDataFrame(
+        [
+            ("o1", "approved", "2", "ontem", "i", "m", None),
+            ("o2", "created", "1", "2028-08-01 09:00:00", "i", "m", None),
+        ],
+        SCHEMA_BRONZE,
+    )
+    assert [r["order_id"] for r in clean_events(df).collect()] == ["o2"]
+
+
+def test_clean_events_mantem_evento_sem_data(spark):
+    df = spark.createDataFrame([("o1", "approved", "2", None, "i", "m", None)], SCHEMA_BRONZE)
+    assert [(r["order_id"], r["event_ts"]) for r in clean_events(df).collect()] == [("o1", None)]
 
 
 # --- reduce_batch --------------------------------------------------------------------------------------

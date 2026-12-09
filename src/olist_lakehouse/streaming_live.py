@@ -26,12 +26,18 @@ RISK_CONFIG_PADRAO = {
 
 
 def clean_events(df: DataFrame) -> DataFrame:
-    """Descarta lixo (linha corrompida, pedido sem id) e tipa as colunas. Vale para stream e para tabela."""
-    return df.where(F.col("_corrupt_record").isNull() & F.col("order_id").isNotNull()).select(
+    """Descarta lixo (linha corrompida, pedido sem id, data ilegível) e tipa as colunas. Vale para stream e tabela.
+
+    Data fora do formato não derruba o lote: a linha é descartada, como a silver faz ao mandá-la para a quarentena.
+    Data ausente continua passando como nula.
+    """
+    event_ts = F.try_to_timestamp(F.col("event_ts"), F.lit(TS_FORMAT))
+    legivel = F.col("event_ts").isNull() | event_ts.isNotNull()
+    return df.where(F.col("_corrupt_record").isNull() & F.col("order_id").isNotNull() & legivel).select(
         "order_id",
         "status",
         F.col("event_sequence").cast("int").alias("event_sequence"),
-        F.to_timestamp(F.col("event_ts"), TS_FORMAT).alias("event_ts"),
+        event_ts.alias("event_ts"),
         "_ingested_at",
         "_source_file_modified_at",
     )
