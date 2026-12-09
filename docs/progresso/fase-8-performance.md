@@ -1,7 +1,7 @@
 # Fase 8 — Performance e revisão final
 
 - **Período:** iniciada em 2026-12-02
-- **Status:** 🟡 em andamento — 8.1 a 8.3 concluídas; 8.4 pronta
+- **Status:** 🟡 em andamento — 8.1 a 8.4 concluídas; correção da validação da gold antes da medida do ciclo
 
 ## Objetivo
 
@@ -27,7 +27,7 @@ Desenho completo em [docs/design/fase-8-performance.md](../design/fase-8-perform
 | 8.1 | Desenho, levantamento e decisões P1 a P8 | `fase-8.1/desenho-performance` | ✅ aprovada em 2026-12-02 |
 | 8.2 | Linha de base e `ops.perf_medicoes` | `fase-8.2/linha-de-base` | ✅ concluída (PR #26) |
 | 8.3 | Validações e auditoria | `fase-8.3/validacoes-e-auditoria` | ✅ concluída (PR #27) |
-| 8.4 | Pipelines e bronze | `fase-8.4/pipelines-e-bronze` | ✅ pronta; aguarda commit e PR |
+| 8.4 | Pipelines e bronze | `fase-8.4/pipelines-e-bronze` | ✅ concluída (PR #28) |
 | 8.5 | Layout das tabelas | `fase-8.5/layout-das-tabelas` | a iniciar |
 | 8.6 | Agenda, pendências, README final, diagrama, relatório e encerramento | `fase-8.6/revisao-final` | a iniciar |
 
@@ -83,3 +83,11 @@ Resultado: documento de desenho com 8 decisões (P1 a P8), todas aprovadas como 
 - **Validação:** lint e `bundle validate` (dev e prod) sem erro.
 - **Pendente:** implantar em `prod`, rodar o `ciclo_batch` e gravar a medida `8.4_depois`, que cobre as etapas 8.3 e 8.4 juntas.
 - Decisão em [ADR 0030](../adr/0030-bronze-sem-conferencias-no-job-e-validacoes-em-serie.md).
+
+### Implantação em prod e correção da validação da gold (2026-12-08)
+
+- **Implantação** da `main` (PR #28) em `prod`: só o `ciclo_batch` mudou; nada criado nem apagado.
+- **Primeira execução do ciclo:** falhou em `validacao_gold`, com 10 verificações reprovadas, todas por causa dos 2 pedidos de cliente excluído pela LGPD. Bronze, silver, gold, Metric Views, grants e validação da silver passaram.
+- **Causa:** a correção feita na etapa 7.5 (descontar esses pedidos e tolerar ambiente com poucos dados) nunca foi para o repositório. Ela existia só nos arquivos implantados na 7.5, e a nova implantação a substituiu.
+- **Correção:** `src/quality/04_validacao_gold` com a versão da 7.5; execução avulsa em `prod` sem reprovadas. Os demais arquivos implantados foram comparados com as cópias de referência e nenhum outro ficou para trás.
+- **Lição:** o que está implantado em `prod` tem que sair da `main`; ajuste feito durante uma implantação precisa voltar para o repositório na mesma etapa.
